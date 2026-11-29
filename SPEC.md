@@ -38,7 +38,10 @@ Sigue la siguiente estructura:
 │   ├── profile.css                  # Perfil
 │   └── notifications.css            # Notificaciones
 ├── js/
-│   └── login.js                     # Archivo placeholder; no implementa lógica de la pantalla
+│   ├── agent.js                     # Cliente del asistente RutaU
+│   ├── auth.js                      # Flujos de autenticación
+│   ├── localstorage.js              # Persistencia local
+│   └── trips.js                     # Flujos de viajes
 ├── img/                             # Imágenes del sitio
 └── pages/
     ├── auth/                        # Grupo de acceso (se nombra por su función)
@@ -58,10 +61,10 @@ Sigue la siguiente estructura:
 ```
 
 ## 4. Alcance
-Solo dibuja cada pantalla y conéctala: formularios con sus campos, listas con datos de ejemplo y enlaces entre pantallas. La lógica no existe en este proyecto.
+Implementa las pantallas del prototipo y el comportamiento necesario para los flujos funcionales del proyecto, incluido el asistente generativo de RutaU.
 
-- **Sí:** HTML semántico, CSS, `<form>` con atributos de validación (`required`, `type="email"`, `minlength`), listas con datos de ejemplo fijos, navegación con `<a href>`.
-- **No:** JavaScript (la carpeta `js/` queda vacía; ni `<script>` ni `onclick`), frameworks, librerías, CDNs ni preprocesadores. No calcules, filtres ni busques. Usa los valores del Figma, tal cual.
+- **Sí:** HTML semántico, CSS, JavaScript en archivos dentro de `js/` para los flujos implementados, `<form>` con atributos de validación (`required`, `type="email"`, `minlength`), listas con datos de ejemplo fijos y navegación con `<a href>`.
+- **No:** JavaScript inline (`onclick` o bloques de lógica en el HTML), frameworks, librerías, CDNs ni preprocesadores. La clave de Groq se mantiene en variables de entorno y nunca en el frontend. No calcules, filtres ni busques fuera de la lógica funcional implementada. Usa los valores del Figma, tal cual.
 - **Contadores, chips y buscadores:** déjalos dibujados, sin comportamiento.
 - Si dudas, déjalo fijo.
 
