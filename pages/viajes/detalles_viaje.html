@@ -146,6 +146,14 @@
                 type="button"
                 hidden
               >
+                Cancelar reserva
+              </button>
+              <button
+                class="reservation-cancel-button"
+                id="cancel-trip-button"
+                type="button"
+                hidden
+              >
                 Cancelar viaje
               </button>
             </div>
@@ -160,16 +168,56 @@
       aria-labelledby="cancel-reservation-title"
       aria-describedby="cancel-reservation-description"
     >
-      <h2 id="cancel-reservation-title">¿Deseas cancelar este viaje?</h2>
+      <h2 id="cancel-reservation-title">¿Deseas cancelar tu reserva?</h2>
       <p id="cancel-reservation-description">
         Se liberará tu asiento para que otra persona pueda reservarlo.
       </p>
       <div class="reservation-dialog-actions">
         <button class="reservation-keep-button" id="keep-reservation-button" type="button">
-          Mantener reserva
+          Mantener mi reserva
         </button>
         <button class="reservation-confirm-button" id="confirm-cancel-reservation" type="button">
+          Sí, cancelar reserva
+        </button>
+      </div>
+    </dialog>
+
+    <dialog
+      class="reservation-dialog"
+      id="cancel-trip-dialog"
+      aria-labelledby="cancel-trip-title"
+      aria-describedby="cancel-trip-description"
+    >
+      <h2 id="cancel-trip-title">¿Deseas cancelar este viaje?</h2>
+      <p id="cancel-trip-description">
+        El viaje se eliminará y dejará de estar disponible para otros usuarios. Esta acción no se puede deshacer.
+      </p>
+      <div class="reservation-dialog-actions">
+        <button class="reservation-keep-button" id="keep-trip-button" type="button">
+          Mantener viaje
+        </button>
+        <button class="reservation-confirm-button" id="confirm-cancel-trip" type="button">
           Sí, cancelar viaje
+        </button>
+      </div>
+    </dialog>
+
+    <dialog
+      class="reservation-dialog"
+      id="remove-passenger-dialog"
+      aria-labelledby="remove-passenger-title"
+      aria-describedby="remove-passenger-description"
+    >
+      <h2 id="remove-passenger-title">¿Expulsar a este pasajero del viaje?</h2>
+      <p id="remove-passenger-description">
+        <strong id="remove-passenger-name"></strong> será retirado del viaje y recibirá una notificación.
+      </p>
+      <div class="reservation-dialog-actions">
+        <button class="reservation-keep-button" id="keep-passenger-button" type="button">
+          Mantener pasajero
+        </button>
+        <button class="reservation-confirm-button" id="confirm-remove-passenger" type="button">
+          Sí, expulsar pasajero
         </button>
       </div>
     </dialog>

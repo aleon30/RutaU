@@ -17,7 +17,9 @@ Diseño oficial en Figma: https://www.figma.com/design/MSs2wWWnPmxHptLHo3lsGn/Ru
 - Publicación de viajes con origen, destino, fecha, horarios, asientos, precio y datos del vehículo.
 - Búsqueda y filtrado por origen, destino, fecha, hora, asientos disponibles y rango de precio.
 - Consulta del detalle de cada viaje y información del conductor.
-- Reserva y cancelación de asientos, con control de cupos y estado de la reserva.
+- Reserva y cancelación de asientos, con control de cupos; los conductores no pueden reservar sus propios viajes y pueden cancelarlos con confirmación.
+- Notificaciones por nuevos pasajeros y cuando el conductor retira a un pasajero del viaje.
+- El conductor puede expulsar pasajeros desde el detalle de su viaje, con confirmación.
 - Visualización de pasajeros asociados a una reserva activa.
 - Centro de ayuda y pantalla de notificaciones.
 - Asistente virtual con respuestas de Gemini y dictado por voz en navegadores compatibles.
@@ -50,6 +52,7 @@ RutaU/
 │   ├── auth.js                        # Registro, login, sesión y perfil
 │   ├── chat.js                        # Integración con la API de Gemini desde la función
 │   ├── localstorage.js                # Lectura y escritura segura de datos locales
+│   ├── notifications.js               # Notificaciones por cuenta
 │   └── trips.js                       # Viajes, búsqueda, publicación y reservas
 ├── netlify/
 │   └── functions/
@@ -84,6 +87,7 @@ El prototipo utiliza las siguientes claves de `localStorage`:
 | `rutau_lista_usuarios` | Usuarios registrados |
 | `rutau_sesion_actual` | Datos de la sesión activa |
 | `rutau_lista_viajes` | Viajes iniciales, publicados y reservas |
+| `rutau_lista_notificaciones` | Avisos asociados al correo de cada cuenta |
 
 Los datos son demostrativos y se conservan únicamente en el navegador actual. No existe una base de datos ni autenticación real en el MVP.
 
@@ -171,8 +175,10 @@ Luego abre `http://localhost:5500`. El asistente requerirá `netlify dev` porque
 2. Puede buscar viajes existentes y aplicar filtros.
 3. Puede abrir el detalle, consultar cupos y reservar un asiento.
 4. Puede cancelar una reserva activa.
-5. Puede publicar un nuevo viaje.
-6. Puede editar su perfil y consultar el centro de ayuda o las notificaciones.
+5. Puede publicar un viaje y, desde su detalle, cancelarlo tras confirmar la acción.
+6. El conductor recibe avisos por nuevas reservas y puede retirar pasajeros desde el detalle del viaje.
+7. El pasajero recibe una notificación si el conductor lo retira del viaje.
+8. Puede editar su perfil y consultar el centro de ayuda o las notificaciones.
 
 ## Informe del proyecto
 

@@ -1873,6 +1873,20 @@ grid-template-columns: 1fr;
   white-space: nowrap;
 }
 
+.passenger-remove-button {
+  min-height: 34px;
+  flex: 0 0 auto;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--card-border-radius);
+  background: var(--fracaso);
+  color: var(--color-button-label);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: var(--font-weight-semibold);
+}
+
 .passenger-rating {
   display: flex;
   width: 121px;
@@ -2611,6 +2625,10 @@ grid-template-columns: 1fr;
   color: var(--exito);
   font-size: 14px;
   line-height: 20px;
+}
+
+.publish-status.is-error {
+  color: var(--fracaso);
 }
 
 .publish-status[hidden] {
@@ -3852,7 +3870,7 @@ grid-template-columns: 1fr;
 
 #notifications-panel {
   width: min(864px, 100%);
-  height: 755px;
+  min-height: 755px;
   padding: var(--space-7);
   border: 1px solid var(--color-border);
   background: var(--fondo);
@@ -3861,17 +3879,25 @@ grid-template-columns: 1fr;
 .notification-item {
   display: flex;
   width: 100%;
-  height: 90px;
+  min-height: 90px;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6);
-  padding: 0 23px;
+  padding: 16px 23px;
 }
 
 .notification-copy {
   display: grid;
   min-width: 0;
+  flex: 1;
   gap: 7px;
+}
+
+.notification-message {
+  margin: 0;
+  color: var(--texto);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .notification-copy time {
@@ -3916,6 +3942,10 @@ grid-template-columns: 1fr;
 .notifications-more-button:disabled {
   cursor: default;
   opacity: 0.75;
+}
+
+.notifications-more-button[hidden] {
+  display: none;
 }
 
 .notifications-status {

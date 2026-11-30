@@ -41,52 +41,9 @@
       <section class="notifications-panel" id="notifications-panel" aria-labelledby="notifications-title">
         <h1 class="card-title" id="notifications-title">Notificaciones</h1>
 
-        <ul class="notifications-list" id="notifications-list">
-          <li class="notification-item card">
-            <div class="notification-copy">
-              <h2 class="card-title">Nueva solicitud de asiento</h2>
-              <time datetime="2026-09-28">Septiembre 28, 2026</time>
-            </div>
-            <a class="notification-trip-link" href="../viajes/detalles_viaje.html">Ir al viaje</a>
-          </li>
-          <li class="notification-item card">
-            <div class="notification-copy">
-              <h2 class="card-title">Nueva solicitud de asiento</h2>
-              <time datetime="2026-09-28">Septiembre 28, 2026</time>
-            </div>
-            <a class="notification-trip-link" href="../viajes/detalles_viaje.html">Ir al viaje</a>
-          </li>
-          <li class="notification-item card">
-            <div class="notification-copy">
-              <h2 class="card-title">Nueva solicitud de asiento</h2>
-              <time datetime="2026-09-27">Septiembre 27, 2026</time>
-            </div>
-            <a class="notification-trip-link" href="../viajes/detalles_viaje.html">Ir al viaje</a>
-          </li>
-          <li class="notification-item card">
-            <div class="notification-copy">
-              <h2 class="card-title">Solicitud aprobada</h2>
-              <time datetime="2026-09-25">Septiembre 25, 2026</time>
-            </div>
-            <a class="notification-trip-link" href="../viajes/detalles_viaje.html">Ir al viaje</a>
-          </li>
-          <li class="notification-item card">
-            <div class="notification-copy">
-              <h2 class="card-title">Solicitud rechazada</h2>
-              <time datetime="2026-09-24">Septiembre 24, 2026</time>
-            </div>
-            <a class="notification-trip-link" href="../viajes/detalles_viaje.html">Ir al viaje</a>
-          </li>
-          <li class="notification-item card">
-            <div class="notification-copy">
-              <h2 class="card-title">Viaje cancelado por conductor</h2>
-              <time datetime="2026-09-24">Septiembre 24, 2026</time>
-            </div>
-            <a class="notification-trip-link" href="../viajes/detalles_viaje.html">Ir al viaje</a>
-          </li>
-        </ul>
+        <ul class="notifications-list" id="notifications-list"></ul>
 
-        <button class="notifications-more-button" id="notifications-more" type="button">
+        <button class="notifications-more-button" id="notifications-more" type="button" hidden>
           Ver mas notificaciones
         </button>
         <p class="notifications-status" id="notifications-status" role="status" hidden></p>
@@ -95,6 +52,7 @@
 
     <script src="../../js/localstorage.js"></script>
     <script src="../../js/auth.js"></script>
+    <script src="../../js/notifications.js"></script>
     <script src="../../js/agent.js"></script>
   </body>
 </html>
