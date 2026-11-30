@@ -3670,7 +3670,7 @@ grid-template-columns: 1fr;
 
 .assistant-widget {
   position: fixed;
-  right: 24px;
+  left: 24px;
   bottom: 24px;
   z-index: 20;
 }
@@ -3705,7 +3705,7 @@ grid-template-columns: 1fr;
 
 .assistant-panel {
   position: absolute;
-  right: 0;
+  left: 0;
   bottom: calc(100% + 12px);
   display: grid;
   width: min(360px, calc(100vw - 32px));
@@ -3845,7 +3845,7 @@ grid-template-columns: 1fr;
 
 @media (max-width: 560px) {
   .assistant-widget {
-    right: 16px;
+    left: 16px;
     bottom: 16px;
   }
 }
