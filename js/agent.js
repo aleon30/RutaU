@@ -1,4 +1,62 @@
 (() => {
+  if (!document.querySelector(".assistant-widget")) {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `
+        <details class="assistant-widget">
+          <summary class="assistant-launcher">
+            <span class="assistant-launcher-open">Asistente RutaU</span>
+            <span class="assistant-launcher-close">Cerrar asistente</span>
+          </summary>
+          <section class="assistant-panel" aria-labelledby="assistant-title">
+            <header class="assistant-panel-header">
+              <div>
+                <h2 id="assistant-title">Asistente RutaU</h2>
+                <p>Ayuda con tus viajes, reservas y seguridad</p>
+              </div>
+            </header>
+            <div class="assistant-messages" role="log" aria-live="polite" aria-relevant="additions">
+              <p class="assistant-message assistant-message--bot">
+                ¡Hola! Soy el asistente virtual de RutaU. ¿En qué puedo ayudarte con tu viaje?
+              </p>
+            </div>
+            <p class="assistant-connection-status" id="assistant-status" role="status">
+              Puedes preguntar sobre reservas, cancelaciones y seguridad.
+            </p>
+            <form class="assistant-form">
+              <label class="visually-hidden" for="assistant-question">
+                Escribe tu pregunta
+              </label>
+              <textarea
+                id="assistant-question"
+                name="pregunta"
+                rows="2"
+                maxlength="500"
+                required
+                placeholder="Escribe tu pregunta..."
+              ></textarea>
+              <button
+                type="button"
+                id="assistant-voice"
+                class="assistant-voice-btn"
+                aria-label="Dictar pregunta por voz"
+                aria-pressed="false"
+                title="Dictar pregunta por voz"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="9" y="2" width="6" height="12" rx="3"></rect>
+                  <path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4M8 22h8"></path>
+                </svg>
+                <span class="assistant-voice-label">Hablar</span>
+              </button>
+              <button type="submit">Enviar</button>
+            </form>
+          </section>
+        </details>
+      `
+    );
+  }
+
   const widget = document.querySelector(".assistant-widget");
 
   if (!widget) return;
@@ -245,14 +303,20 @@
       try {
         datos = await respuesta.json();
       } catch {
-        throw new Error("El asistente devolvió una respuesta inválida.");
+        throw new Error(
+          respuesta.status === 404
+            ? "No se encontró la función del chat. Confirma que abriste el sitio desde la URL de netlify dev y que la función está en ejecución."
+            : `El servidor del asistente devolvió una respuesta inválida (HTTP ${respuesta.status}). Revisa la terminal de Netlify CLI.`
+        );
       }
 
       if (!respuesta.ok) {
         throw new Error(
-          typeof datos.error === "string"
+          respuesta.status === 404
+            ? "No se encontró la función del chat. Confirma que abriste el sitio desde la URL de netlify dev y que la función está en ejecución."
+            : typeof datos.error === "string"
             ? datos.error
-            : "No se pudo consultar al asistente."
+            : `El servidor del asistente respondió con HTTP ${respuesta.status}. Revisa la terminal de Netlify CLI.`
         );
       }
 
@@ -278,7 +342,7 @@
       console.error("Error al consultar al asistente:", error);
       mostrarEstado(
         error instanceof TypeError
-          ? "No se pudo conectar con el asistente. Revisa tu conexión e inténtalo otra vez."
+          ? "No se pudo conectar con el servidor del chat. Confirma que netlify dev siga ejecutándose y abre la URL que muestra en la terminal."
           : error instanceof Error
             ? error.message
             : "No se pudo consultar al asistente.",
