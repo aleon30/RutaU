@@ -2,6 +2,7 @@
 const raizProyecto = new URL("../", document.currentScript.src);
 const normalizarRuta = (ruta) => ruta.replace(/\/+$/, "").toLowerCase();
 const formRegistro = document.querySelector("#register-form");
+const paginaAyuda = document.querySelector(".help-main");
 const rutasPublicas = new Set([
     raizProyecto.pathname,
     new URL("index.html", raizProyecto).pathname,
@@ -17,7 +18,7 @@ const sesionIniciada = Boolean(
     && sesionActual.nombre.trim()
 );
 
-if (!rutasPublicas.has(rutaActual) && !formRegistro && !sesionIniciada) {
+if (!rutasPublicas.has(rutaActual) && !formRegistro && !paginaAyuda && !sesionIniciada) {
     window.location.replace(new URL("pages/auth/login.html", raizProyecto).href);
 }
 
