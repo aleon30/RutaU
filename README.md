@@ -1,84 +1,179 @@
-# 🚗 RutaU — Carpooling Universitario
+# RutaU: carpooling universitario
 
-<p align="center" style="background-color: white">
-  <img src="img/ruta-u-logo.png">
+<p align="center">
+  <img src="img/ruta-u-logo.png" alt="Logo de RutaU">
 </p>
 
-Plataforma web de carpooling eficiente, accesible y segura diseñada para conectar a la comunidad universitaria de Lima Metropolitana mediante un modelo de economía colaborativa y conectividad inteligente.
+RutaU es una plataforma web responsive de carpooling diseñada para conectar a estudiantes de Lima Metropolitana que comparten rutas, horarios y destino universitario. El proyecto combina una interfaz HTML/CSS con JavaScript para los flujos funcionales y una función de Netlify que integra el asistente virtual con Gemini.
 
----
+Diseño oficial en Figma: https://www.figma.com/design/MSs2wWWnPmxHptLHo3lsGn/RutaU
 
-## 📌 Contexto y Problemática
+## Funcionalidades
 
-Moverse por Lima Metropolitana representa un reto diario para la comunidad universitaria debido a la alta congestión vehicular, los largos tiempos de viaje y las deficiencias del transporte público en términos de comodidad y seguridad. 
-- **Estudiantes sin vehículo:** Enfrentan trayectos largos y aglomeraciones en transporte público o deben asumir altos costos en taxis por aplicación.
-- **Estudiantes con vehículo:** Realizan recorridos diarios con asientos vacíos, asumiendo en solitario el costo completo del combustible y mantenimiento.
+- Registro e inicio de sesión con datos guardados en el navegador.
+- Protección de navegación: las páginas privadas requieren una sesión iniciada.
+- Edición del perfil y cierre de sesión.
+- Catálogo de viajes iniciales persistido en `localStorage`.
+- Publicación de viajes con origen, destino, fecha, horarios, asientos, precio y datos del vehículo.
+- Búsqueda y filtrado por origen, destino, fecha, hora, asientos disponibles y rango de precio.
+- Consulta del detalle de cada viaje y información del conductor.
+- Reserva y cancelación de asientos, con control de cupos y estado de la reserva.
+- Visualización de pasajeros asociados a una reserva activa.
+- Centro de ayuda y pantalla de notificaciones.
+- Asistente virtual con respuestas de Gemini y dictado por voz en navegadores compatibles.
+- Interfaz responsive basada en el prototipo de Figma.
 
-**RutaU** soluciona esta problemática automatizando el *matching* entre estudiantes que comparten rutas y horarios compatibles, garantizando la identidad mediante validación de correo institucional y reduciendo drásticamente los gastos de transporte.
+## Tecnologías
 
----
+- HTML5 semántico.
+- CSS3, Flexbox y Grid.
+- JavaScript en el navegador.
+- `localStorage` para usuarios, sesión, viajes y reservas.
+- Netlify Functions para comunicar al frontend con Gemini.
+- Gemini API para el asistente RutaU.
+- Git y GitHub.
 
-## 🎯 Propuesta de Valor
-
-* **Para el Pasajero:** Un traslado más cómodo y seguro que el transporte público, significativamente más económico que un taxi privado, viajando exclusivamente con miembros verificados de su comunidad universitaria.
-* **Para el Conductor:** Una alternativa sencilla para monetizar los asientos libres de su vehículo, dividiendo y reduciendo los gastos de combustible y mantenimiento habituales.
-
----
-
-## 🛠️ Stack Tecnológico y Diseño
-
-* **Frontend:** HTML y CSS.
-* **Diseño UI/UX:** Mockframes y Mockups oficiales diseñados en [Figma de RutaU](https://www.figma.com/design/MSs2wWWnPmxHptLHo3lsGn/RutaU?node-id=41-500&m=dev&t=Ugnw5NFw4MgDYzqP-1).
-* **Control de Versiones:** Git y GitHub.
-
----
-
-### Asistente RutaU
-
-El asistente usa una función de Netlify como proxy para Gemini. Configura
-`GEMINI_API_KEY` en el archivo `.env` local y como variable de entorno del sitio
-en Netlify. No incluyas la clave en archivos del frontend: `agent.js` llama al
-proxy y `js/chat.js` lee la clave únicamente en el servidor. Para probarlo
-localmente, ejecuta `netlify dev` desde la raíz del proyecto.
-
-## 📂 Estructura del Repositorio
-
-La organización del proyecto separa la interfaz estática, las hojas de estilo, los scripts y la documentación del MVP. Los estilos están repartidos entre una hoja base, una hoja de variables y hojas específicas por pantalla o grupo; todavía no están unificados en un único archivo:
+## Estructura del proyecto
 
 ```text
-├── index.html                       # Landing, con su propia cabecera y pie
+RutaU/
+├── index.html                         # Landing page
+├── README.md
+├── SPEC.md                            # Reglas y alcance del proyecto
+├── netlify.toml                       # Configuración de publicación y funciones
+├── .env.example                       # Variable requerida por el asistente
 ├── css/
-│   ├── styles.css                   # Estilos base, cabecera global y estilos de la portada y otros componentes
-│   ├── tokens.css                   # Variables compartidas y algunos valores base del documento
-│   ├── help.css                     # Centro de ayuda y reglas de cabecera usadas por varias páginas
-│   ├── login.css                    # Estilos específicos de acceso
-│   ├── register.css                 # Estilos específicos de registro
-│   ├── menu.css                     # Estilos del menú desplegable
-│   ├── search-trips.css             # Búsqueda de viajes
-│   ├── trip-details.css             # Detalle de viaje
-│   ├── publish-trip.css             # Publicación de viaje
-│   ├── planned-trips.css            # Viajes planeados
-│   ├── profile.css                  # Perfil
-│   └── notifications.css            # Notificaciones
-├── js/                              # Scripts del proyecto
-├── img/                             # Imágenes del sitio
+│   ├── styles.css                     # Estilos compartidos y componentes principales
+│   └── tokens.css                     # Variables y valores base compartidos
+├── js/
+│   ├── agent.js                       # Widget y envío de mensajes del asistente
+│   ├── auth.js                        # Registro, login, sesión y perfil
+│   ├── chat.js                        # Integración con la API de Gemini desde la función
+│   ├── localstorage.js                # Lectura y escritura segura de datos locales
+│   └── trips.js                       # Viajes, búsqueda, publicación y reservas
+├── netlify/
+│   └── functions/
+│       └── chat.js                    # Proxy seguro de la API de Gemini
+├── img/                               # Logos, iconos e imágenes de interfaz
+├── mockups/                           # Capturas del diseño de Figma
 └── pages/
-    ├── auth/                        # Grupo de acceso (se nombra por su función)
+    ├── auth/
     │   ├── login.html
     │   └── registro.html
     ├── help/
     │   └── ayuda.html
     ├── user/
-    │   ├── menu_desplegable.html
     │   ├── notificaciones.html
     │   └── perfil.html
-    └── viajes/
-        ├── buscar_viaje.html
-        ├── detalles_viaje.html
-        ├── publicar_viaje.html
-        └── viajes_planeados.html
+    ├── viajes/
+    │   ├── buscar_viaje.html
+    │   ├── detalles_viaje.html
+    │   ├── publicar_viaje.html
+    │   └── viajes_planeados.html
+    └── menu.html                     # Menú principal
 ```
 
-## 📝 Informe del proyecto
+Las rutas internas son relativas y respetan la organización anterior: las páginas dentro de `pages/` cargan los recursos desde `../../`, mientras que la landing carga los recursos desde la raíz.
+
+## Datos locales
+
+El prototipo utiliza las siguientes claves de `localStorage`:
+
+| Clave | Contenido |
+| --- | --- |
+| `rutau_lista_usuarios` | Usuarios registrados |
+| `rutau_sesion_actual` | Datos de la sesión activa |
+| `rutau_lista_viajes` | Viajes iniciales, publicados y reservas |
+
+Los datos son demostrativos y se conservan únicamente en el navegador actual. No existe una base de datos ni autenticación real en el MVP.
+
+## Asistente RutaU
+
+El asistente se comunica con Gemini a través de `/.netlify/functions/chat`. La clave nunca debe colocarse en el JavaScript del navegador.
+
+1. Copia `.env.example` como `.env`:
+
+   ```powersshell
+   Copy-Item .env.example .env
+   ```
+
+2. Define tu clave en `.env`:
+
+   ```text
+   GEMINI_API_KEY=tu_clave_aqui
+   ```
+
+3. Ejecuta el proyecto con Netlify CLI:
+
+   ```powershell
+   netlify dev
+   ```
+
+4. Abre la URL local que muestra Netlify CLI.
+
+En Netlify, configura `GEMINI_API_KEY` como variable de entorno del sitio.
+
+### Flujo del agente
+
+1. `js/agent.js` agrega el widget en las páginas donde se incluye. El usuario escribe una pregunta o la dicta si el navegador es compatible con Web Speech API y tiene permiso para usar el micrófono.
+2. El cliente valida que la pregunta no esté vacía y envía un `POST` JSON a `/.netlify/functions/chat` con `pregunta` y hasta 10 mensajes recientes del historial.
+3. La función de Netlify, definida en `netlify/functions/chat.js`, delega la solicitud a `js/chat.js`. Allí se valida el método HTTP, el formato del mensaje y los límites: 500 caracteres por pregunta o mensaje y hasta 10 mensajes de historial.
+4. `js/chat.js` añade las instrucciones de RutaU y envía la conversación al modelo `gemini-3.5-flash-lite`. La clave `GEMINI_API_KEY` se lee en el entorno del servidor y no se expone al navegador.
+5. La función devuelve la respuesta como JSON. El cliente la muestra en el chat y conserva el historial en memoria durante la sesión de la página. Los errores de validación, conexión o respuesta se muestran en el estado del asistente.
+
+El asistente brinda orientación general sobre viajes, reservas, perfil y seguridad; no consulta ni modifica los datos de la aplicación.
+
+## Despliegue en Netlify
+
+El proyecto es un sitio estático, sin paso de compilación. [netlify.toml](netlify.toml) configura la raíz del repositorio (`.`) como directorio publicado y `netlify/functions` como directorio de funciones.
+
+### Publicación conectando GitHub
+
+1. Sube el repositorio a GitHub y crea un sitio nuevo en Netlify con **Add new site → Import an existing project**.
+2. Autoriza GitHub y selecciona el repositorio de RutaU. Usa la raíz del repositorio como directorio base. Deja vacío el comando de compilación y el directorio de publicación si Netlify los solicita, para que se aplique `netlify.toml`.
+3. Agrega `GEMINI_API_KEY` en la configuración del sitio, en **Environment variables**. No la agregues a los archivos HTML o JavaScript ni al repositorio.
+4. Inicia el despliegue. Netlify publicará los archivos estáticos y detectará la función `chat` en `netlify/functions`.
+5. Abre la URL asignada por Netlify y verifica la navegación, las páginas, el registro y la búsqueda. Prueba también el asistente, que depende de la variable de entorno y de la función desplegada.
+
+Una vez conectado el repositorio, los nuevos despliegues se activan con los cambios enviados a la rama de producción; las demás ramas o pull requests pueden generar deploy previews según la configuración del sitio. Si agregas o cambias `GEMINI_API_KEY` después del primer despliegue, vuelve a desplegar para que la función use la configuración actualizada.
+
+### Publicación con Netlify CLI
+
+También puedes vincular el repositorio al sitio desde la CLI y publicar manualmente:
+
+```powershell
+netlify login
+netlify link
+netlify deploy
+```
+
+`netlify deploy` crea un deploy de prueba y muestra su URL. Cuando esté verificado, publícalo en producción:
+
+```powershell
+netlify deploy --prod
+```
+
+Para desarrollo local con la función y las variables configuradas, usa `netlify dev` como se describe arriba.
+
+## Ejecución sin Netlify CLI
+
+Las páginas HTML y el flujo de datos local pueden abrirse mediante un servidor estático. Por ejemplo:
+
+```powershell
+python -m http.server 5500
+```
+
+Luego abre `http://localhost:5500`. El asistente requerirá `netlify dev` porque su función no estará disponible con el servidor estático.
+
+## Flujo principal
+
+1. El usuario se registra o inicia sesión.
+2. Puede buscar viajes existentes y aplicar filtros.
+3. Puede abrir el detalle, consultar cupos y reservar un asiento.
+4. Puede cancelar una reserva activa.
+5. Puede publicar un nuevo viaje.
+6. Puede editar su perfil y consultar el centro de ayuda o las notificaciones.
+
+## Informe del proyecto
 
 https://docs.google.com/document/d/1hn2dCoQcDkXkMCyznTd8IQAnJhfXsNnR/edit
