@@ -33,6 +33,14 @@ Moverse por Lima Metropolitana representa un reto diario para la comunidad unive
 
 ---
 
+### Asistente RutaU
+
+El asistente usa una función de Netlify como proxy para Gemini. Configura
+`GEMINI_API_KEY` en el archivo `.env` local y como variable de entorno del sitio
+en Netlify. No incluyas la clave en archivos del frontend: `agent.js` llama al
+proxy y `js/chat.js` lee la clave únicamente en el servidor. Para probarlo
+localmente, ejecuta `netlify dev` desde la raíz del proyecto.
+
 ## 📂 Estructura del Repositorio
 
 La organización del proyecto separa la interfaz estática, las hojas de estilo, los scripts y la documentación del MVP. Los estilos están repartidos entre una hoja base, una hoja de variables y hojas específicas por pantalla o grupo; todavía no están unificados en un único archivo:
