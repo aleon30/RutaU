@@ -1,11 +1,13 @@
 // Lectura de datos desde el localStorage
 const raizProyecto = new URL("../", document.currentScript.src);
+const normalizarRuta = (ruta) => ruta.replace(/\/+$/, "").toLowerCase();
 const rutasPublicas = new Set([
     raizProyecto.pathname,
     new URL("index.html", raizProyecto).pathname,
     new URL("pages/auth/login.html", raizProyecto).pathname,
     new URL("pages/auth/registro.html", raizProyecto).pathname,
-]);
+].map(normalizarRuta));
+const rutaActual = normalizarRuta(window.location.pathname);
 const sesionActual = leerDatos("rutau_sesion_actual", null);
 const sesionIniciada = Boolean(
     sesionActual
@@ -13,7 +15,7 @@ const sesionIniciada = Boolean(
     && sesionActual.nombre.trim()
 );
 
-if (!rutasPublicas.has(window.location.pathname) && !sesionIniciada) {
+if (!rutasPublicas.has(rutaActual) && !sesionIniciada) {
     window.location.replace(new URL("pages/auth/login.html", raizProyecto).href);
 }
 
