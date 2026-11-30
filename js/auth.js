@@ -7,6 +7,7 @@ const rutasPublicas = new Set([
     new URL("index.html", raizProyecto).pathname,
     new URL("pages/auth/login.html", raizProyecto).pathname,
     new URL("pages/auth/registro.html", raizProyecto).pathname,
+    new URL("pages/help/ayuda.html", raizProyecto).pathname,
 ].map(normalizarRuta));
 const rutaActual = normalizarRuta(window.location.pathname);
 const sesionActual = leerDatos("rutau_sesion_actual", null);
