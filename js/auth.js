@@ -1,6 +1,7 @@
 // Lectura de datos desde el localStorage
 const raizProyecto = new URL("../", document.currentScript.src);
 const normalizarRuta = (ruta) => ruta.replace(/\/+$/, "").toLowerCase();
+const formRegistro = document.querySelector("#register-form");
 const rutasPublicas = new Set([
     raizProyecto.pathname,
     new URL("index.html", raizProyecto).pathname,
@@ -15,11 +16,10 @@ const sesionIniciada = Boolean(
     && sesionActual.nombre.trim()
 );
 
-if (!rutasPublicas.has(rutaActual) && !sesionIniciada) {
+if (!rutasPublicas.has(rutaActual) && !formRegistro && !sesionIniciada) {
     window.location.replace(new URL("pages/auth/login.html", raizProyecto).href);
 }
 
-const formRegistro = document.querySelector("#register-form");
 const formLogin = document.querySelector("#login-form");
 const botonCerrarSesion = document.querySelector("#logout-button");
 const formPerfil = document.querySelector("#profile-form");
