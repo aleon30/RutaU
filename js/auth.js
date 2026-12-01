@@ -64,7 +64,8 @@ const registrarUsuario = (e) => {
         dni: document.querySelector("#register-dni").value.trim(),
         telefono: document.querySelector("#register-phone").value.trim(),
         correo: document.querySelector("#register-email").value.trim().toLowerCase(),
-        contraseña: document.querySelector("#register-password").value
+        contraseña: document.querySelector("#register-password").value,
+        fechaRegistro: new Date().toISOString()
     };
 
     const usuarios = obtenerUsuarios();

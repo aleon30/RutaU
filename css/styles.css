@@ -2878,6 +2878,23 @@ grid-template-columns: 1fr;
   line-height: var(--line-height-compact);
 }
 
+.profile-trip-status--upcoming {
+  border-color: var(--primario);
+  background: var(--color-background);
+  color: var(--primario);
+}
+
+.profile-trip--empty {
+  justify-content: center;
+  color: var(--color-supporting-text);
+  font-size: var(--font-size-caption);
+  text-align: center;
+}
+
+.profile-trip--empty p {
+  margin: 0;
+}
+
 #profile-history-button {
   width: 100%;
   max-width: 809px;
@@ -2938,6 +2955,10 @@ grid-template-columns: 1fr;
   height: 20px;
 }
 
+#profile-rating img[hidden] {
+  display: none;
+}
+
 #profile-savings {
   display: flex;
   min-width: 0;
@@ -2976,6 +2997,14 @@ grid-template-columns: 1fr;
   font-weight: var(--font-weight-bold);
   letter-spacing: -3px;
   line-height: var(--line-height-compact);
+}
+
+.profile-savings-note {
+  display: block;
+  margin-top: var(--space-6);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-body);
 }
 
 @media (max-width: 1100px) {

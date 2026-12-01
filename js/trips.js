@@ -850,6 +850,174 @@ const confirmarExpulsionPasajero = () => {
     mostrarDetalleViaje();
 };
 
+// ==== PERFIL: ACTIVIDAD Y VIAJES RECIENTES ====
+const listaViajesPerfil = document.querySelector("#profile-trip-list");
+const cantidadViajesRecientesPerfil = 3;
+
+const normalizarCorreoViaje = (correo) => (
+    typeof correo === "string" ? correo.trim().toLowerCase() : ""
+);
+
+const obtenerInicioDeViaje = (viaje) => {
+    if (typeof viaje.date !== "string" || typeof viaje.departureTime !== "string") {
+        return null;
+    }
+
+    const inicio = new Date(`${viaje.date}T${viaje.departureTime}`);
+    return Number.isNaN(inicio.getTime()) ? null : inicio;
+};
+
+// Los viajes no guardan un estado: se considera completado cuando ya pasó su hora de llegada.
+const obtenerFinDeViaje = (viaje) => {
+    const inicio = obtenerInicioDeViaje(viaje);
+    if (!inicio || typeof viaje.arrivalTime !== "string") return inicio;
+
+    const fin = new Date(`${viaje.date}T${viaje.arrivalTime}`);
+    if (Number.isNaN(fin.getTime())) return inicio;
+    if (fin < inicio) fin.setDate(fin.getDate() + 1);
+
+    return fin;
+};
+
+// Un viaje cuenta si el usuario es su conductor (driverEmail) o tiene una reserva activa.
+const obtenerParticipacionesDelUsuario = (correo, ahora = new Date()) => {
+    const participaciones = new Map();
+
+    obtenerViajes().forEach((viaje) => {
+        if (!viaje || typeof viaje !== "object") return;
+
+        const id = String(viaje.id);
+        const inicio = obtenerInicioDeViaje(viaje);
+        if (participaciones.has(id) || !inicio) return;
+
+        const pasajeros = new Set(
+            obtenerReservasDeViaje(viaje)
+                .filter((reserva) => reserva?.active)
+                .map((reserva) => normalizarCorreoViaje(reserva.email))
+                .filter(Boolean)
+        );
+        const esConductor = normalizarCorreoViaje(viaje.driverEmail) === correo;
+        const esPasajero = !esConductor && pasajeros.has(correo);
+        if (!esConductor && !esPasajero) return;
+
+        pasajeros.delete(correo);
+        participaciones.set(id, {
+            origen: viaje.origin,
+            destino: viaje.destination,
+            inicio,
+            rol: esConductor ? "Conductor" : "Pasajero",
+            completado: obtenerFinDeViaje(viaje) <= ahora,
+            pasajeros: esConductor ? pasajeros.size : 0,
+        });
+    });
+
+    return [...participaciones.values()]
+        .sort((a, b) => b.inicio.getTime() - a.inicio.getTime());
+};
+
+const calcularActividadPerfil = (participaciones) => {
+    const completadas = participaciones.filter((viaje) => viaje.completado);
+
+    return {
+        viajesRealizados: completadas.length,
+        pasajerosTransportados: completadas
+            .reduce((total, viaje) => total + viaje.pasajeros, 0),
+    };
+};
+
+const crearViajeRecientePerfil = (participacion) => {
+    const viaje = crearElemento("li", "profile-trip card");
+    const detalles = crearElemento("div", "profile-trip-details");
+    const fecha = crearElemento("time", "", participacion.inicio.toLocaleDateString("es-PE", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    }));
+    const descripcion = crearElemento("p");
+    const claseEstado = participacion.completado
+        ? "profile-trip-status"
+        : "profile-trip-status profile-trip-status--upcoming";
+
+    fecha.dateTime = participacion.inicio.toISOString();
+    descripcion.append(fecha, ` - ${participacion.rol}`);
+    detalles.append(
+        crearElemento("h2", "card-title", `${participacion.origen} → ${participacion.destino}`),
+        descripcion
+    );
+    viaje.append(
+        detalles,
+        crearElemento("span", claseEstado, participacion.completado ? "Completado" : "Próximo")
+    );
+
+    return viaje;
+};
+
+const mostrarEstadoVacioPerfil = (mensaje) => {
+    const estado = crearElemento("li", "profile-trip profile-trip--empty card");
+    estado.append(crearElemento("p", "", mensaje));
+    listaViajesPerfil.replaceChildren(estado);
+};
+
+const asignarTextoPerfil = (id, texto) => {
+    const elemento = document.getElementById(id);
+    if (elemento) elemento.textContent = texto;
+};
+
+const mostrarFechaRegistroPerfil = (correo) => {
+    const elemento = document.getElementById("profile-member-since");
+    if (!elemento) return;
+
+    const usuario = obtenerUsuarios().find((item) =>
+        normalizarCorreoViaje(item?.correo) === correo
+    );
+    const registro = new Date(
+        typeof usuario?.fechaRegistro === "string" ? usuario.fechaRegistro : NaN
+    );
+
+    if (Number.isNaN(registro.getTime())) {
+        elemento.textContent = "No disponible";
+        return;
+    }
+
+    elemento.textContent = String(registro.getFullYear());
+    elemento.dateTime = registro.toISOString();
+};
+
+const mostrarActividadPerfil = () => {
+    const identidad = obtenerIdentidadReserva();
+    if (!identidad) {
+        mostrarEstadoVacioPerfil("No pudimos identificar tu cuenta. Inicia sesión nuevamente.");
+        return;
+    }
+
+    try {
+        mostrarFechaRegistroPerfil(identidad.correo);
+
+        const participaciones = obtenerParticipacionesDelUsuario(identidad.correo);
+        const actividad = calcularActividadPerfil(participaciones);
+
+        asignarTextoPerfil("profile-trips-count", String(actividad.viajesRealizados));
+        asignarTextoPerfil(
+            "profile-passengers-count",
+            String(actividad.pasajerosTransportados)
+        );
+
+        if (participaciones.length === 0) {
+            mostrarEstadoVacioPerfil("Aún no tienes viajes recientes.");
+            return;
+        }
+
+        listaViajesPerfil.replaceChildren(
+            ...participaciones
+                .slice(0, cantidadViajesRecientesPerfil)
+                .map(crearViajeRecientePerfil)
+        );
+    } catch (error) {
+        console.error("No se pudo cargar la actividad del perfil.", error);
+        mostrarEstadoVacioPerfil("No pudimos cargar tus viajes. Inténtalo nuevamente.");
+    }
+};
+
 if (detalleViaje
     && botonReservarViaje
     && botonCancelarReserva
@@ -891,4 +1059,8 @@ if (resultadosViajes && formularioFiltros) {
 
 if (detalleViaje) {
     mostrarDetalleViaje();
+}
+
+if (listaViajesPerfil) {
+    mostrarActividadPerfil();
 }
