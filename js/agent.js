@@ -272,6 +272,93 @@
     return mensaje;
   };
 
+  const agregarResultadosViajes = (viajes) => {
+    const mensaje = document.createElement("div");
+    mensaje.className = "assistant-message assistant-message--bot";
+
+    const titulo = document.createElement("p");
+    titulo.textContent = `Encontré ${viajes.length} viaje${viajes.length === 1 ? "" : "s"} que coincide${viajes.length === 1 ? "" : "n"} con tus filtros:`;
+    mensaje.append(titulo);
+
+    const formatearFecha = (fecha) => {
+      if (!fecha) return "fecha no indicada";
+      const valor = new Date(`${fecha}T00:00:00`);
+      return Number.isNaN(valor.getTime())
+        ? fecha
+        : valor.toLocaleDateString("es-PE", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+          });
+    };
+
+    const lista = document.createElement("ul");
+    const paginaActual = window.location.pathname;
+    const inicioPaginas = paginaActual.indexOf("/pages/");
+    const rutaBase =
+      inicioPaginas >= 0
+        ? paginaActual.slice(0, inicioPaginas + 1)
+        : paginaActual.slice(0, paginaActual.lastIndexOf("/") + 1);
+    const urlDetalle = new URL(
+      `${rutaBase}pages/viajes/detalles_viaje.html`,
+      window.location.origin
+    );
+
+    viajes.forEach((viaje) => {
+      const item = document.createElement("li");
+      const enlace = document.createElement("a");
+      const urlViaje = new URL(urlDetalle);
+      urlViaje.searchParams.set("id", String(viaje.id));
+      enlace.href = urlViaje.href;
+      enlace.textContent = `${viaje.origin} → ${viaje.destination}`;
+
+      const detalles = document.createElement("span");
+      detalles.textContent = ` | ${formatearFecha(viaje.date)} | ${viaje.departureTime || "hora no indicada"} | ${viaje.seats} asiento${Number(viaje.seats) === 1 ? "" : "s"} disponible${Number(viaje.seats) === 1 ? "" : "s"} | S/ ${Number(viaje.price).toFixed(2)} por asiento`;
+
+      item.append(enlace, detalles);
+      lista.append(item);
+    });
+
+    mensaje.append(lista);
+    mensajes.append(mensaje);
+    mensajes.scrollTop = mensajes.scrollHeight;
+  };
+
+  const responderBusquedaViajes = (filtros) => {
+    const tieneFiltros = Object.entries(filtros).some(
+      ([campo, valor]) =>
+        (typeof valor === "string" && valor.trim()) ||
+        (typeof valor === "number" &&
+          (campo === "seats" ? valor > 0 : valor >= 0))
+    );
+
+    if (!tieneFiltros) {
+      const preguntaFiltros =
+        "¿Qué filtro quieres usar para buscar? Indica el lugar de salida, destino, fecha, hora, cantidad de asientos o rango de precio.";
+      return {
+        texto: preguntaFiltros,
+        contenidoHistorial: preguntaFiltros,
+      };
+    }
+
+    if (typeof window.RutaU?.buscarViajes !== "function") {
+      throw new Error(
+        "La búsqueda local no está disponible. Recarga la página y vuelve a intentarlo."
+      );
+    }
+
+    const viajes = window.RutaU.buscarViajes(filtros);
+
+    return {
+      viajes,
+      texto:
+        "No encontré viajes que coincidan con esos filtros. Puedes probar con otro lugar, fecha, hora o rango de precio.",
+      contenidoHistorial: `Búsqueda local de viajes con filtros ${JSON.stringify(
+        filtros
+      )}: ${viajes.length} resultado${viajes.length === 1 ? "" : "s"}.`,
+    };
+  };
+
   form.addEventListener("submit", async (evento) => {
     evento.preventDefault();
 
@@ -320,15 +407,30 @@
         );
       }
 
-      if (typeof datos.texto !== "string" || !datos.texto.trim()) {
+      let textoRespuesta;
+      let contenidoHistorial;
+      let viajesEncontrados;
+
+      if (datos.accion === "buscar_viajes") {
+        const respuestaBusqueda = responderBusquedaViajes(datos.filtros || {});
+        textoRespuesta = respuestaBusqueda.texto;
+        contenidoHistorial = respuestaBusqueda.contenidoHistorial;
+        viajesEncontrados = respuestaBusqueda.viajes;
+      } else if (typeof datos.texto === "string" && datos.texto.trim()) {
+        textoRespuesta = datos.texto.trim();
+        contenidoHistorial = textoRespuesta.slice(0, 500);
+      } else {
         throw new Error("No se recibió una respuesta válida del asistente.");
       }
 
-      const textoRespuesta = datos.texto.trim();
-      agregarMensaje(textoRespuesta, "bot");
+      if (viajesEncontrados?.length) {
+        agregarResultadosViajes(viajesEncontrados);
+      } else {
+        agregarMensaje(textoRespuesta, "bot");
+      }
       historial.push(
         { role: "user", content: pregunta },
-        { role: "assistant", content: textoRespuesta }
+        { role: "assistant", content: contenidoHistorial.slice(0, 500) }
       );
 
       if (historial.length > 10) {

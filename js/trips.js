@@ -255,6 +255,29 @@ const obtenerRangoPrecio = (valor) => {
         : { minimo: precios[0], maximo: precios[0] };
 };
 
+const coincideConFiltrosViaje = (viaje, filtros) => {
+    const origen = normalizarTexto(
+        typeof filtros.origin === "string" ? filtros.origin : ""
+    );
+    const destino = normalizarTexto(
+        typeof filtros.destination === "string" ? filtros.destination : ""
+    );
+    const fecha = filtros.date || "";
+    const hora = filtros.time || "";
+    const asientos = Number(filtros.seats) || 0;
+    const precioMinimo = filtros.minPrice;
+    const precioMaximo = filtros.maxPrice;
+    const precio = Number(viaje.price);
+
+    return normalizarTexto(typeof viaje.origin === "string" ? viaje.origin : "").includes(origen)
+        && normalizarTexto(typeof viaje.destination === "string" ? viaje.destination : "").includes(destino)
+        && (!fecha || viaje.date === fecha)
+        && (!hora || (viaje.departureTime || "").startsWith(hora))
+        && (!asientos || Number(viaje.seats) >= asientos)
+        && (precioMinimo == null || precio >= precioMinimo)
+        && (precioMaximo == null || precio <= precioMaximo);
+};
+
 const obtenerIdentidadReserva = () => {
     const sesion = leerDatos("rutau_sesion_actual", null);
     if (!sesion) return null;
@@ -459,25 +482,28 @@ const mostrarPasajeros = (viaje) => {
 };
 
 const aplicarFiltros = () => {
-    const origen = normalizarTexto(document.querySelector("#filter-origin").value);
-    const destino = normalizarTexto(document.querySelector("#filter-destination").value);
-    const fecha = document.querySelector("#filter-date").value;
-    const hora = document.querySelector("#filter-time").value;
-    const asientos = Number(document.querySelector("#filter-seats").value || 0);
     const rangoPrecio = obtenerRangoPrecio(document.querySelector("#filter-price").value);
+    const filtros = {
+        origin: document.querySelector("#filter-origin").value,
+        destination: document.querySelector("#filter-destination").value,
+        date: document.querySelector("#filter-date").value,
+        time: document.querySelector("#filter-time").value,
+        seats: Number(document.querySelector("#filter-seats").value || 0),
+        minPrice: rangoPrecio?.minimo ?? null,
+        maxPrice: rangoPrecio?.maximo ?? null,
+    };
     const tarjetas = [...resultadosViajes.querySelectorAll(".trip-card")];
     let visibles = 0;
 
     tarjetas.forEach((tarjeta) => {
-        const coincide = normalizarTexto(tarjeta.dataset.origin || "").includes(origen)
-            && normalizarTexto(tarjeta.dataset.destination || "").includes(destino)
-            && (!fecha || tarjeta.dataset.date === fecha)
-            && (!hora || (tarjeta.dataset.time || "").startsWith(hora))
-            && (!asientos || Number(tarjeta.dataset.seats) >= asientos)
-            && (!rangoPrecio || (
-                Number(tarjeta.dataset.price) >= rangoPrecio.minimo
-                && Number(tarjeta.dataset.price) <= rangoPrecio.maximo
-            ));
+        const coincide = coincideConFiltrosViaje({
+            origin: tarjeta.dataset.origin,
+            destination: tarjeta.dataset.destination,
+            date: tarjeta.dataset.date,
+            departureTime: tarjeta.dataset.time,
+            seats: Number(tarjeta.dataset.seats),
+            price: Number(tarjeta.dataset.price),
+        }, filtros);
 
         tarjeta.hidden = !coincide;
         if (coincide) visibles += 1;
@@ -487,11 +513,44 @@ const aplicarFiltros = () => {
     if (estadoVacio) estadoVacio.hidden = visibles > 0;
 
     const estadoFiltros = formularioFiltros.querySelector(".filter-status");
-    const hayFiltros = Boolean(origen || destino || fecha || hora || asientos || rangoPrecio);
+    const hayFiltros = Boolean(
+        filtros.origin
+        || filtros.destination
+        || filtros.date
+        || filtros.time
+        || filtros.seats
+        || rangoPrecio
+    );
     if (estadoFiltros) {
         estadoFiltros.hidden = !hayFiltros;
         estadoFiltros.textContent = `${visibles} viaje${visibles === 1 ? "" : "s"} encontrado${visibles === 1 ? "" : "s"}.`;
     }
+};
+
+window.RutaU = window.RutaU || {};
+window.RutaU.buscarViajes = (filtros = {}) => {
+    if (!filtros || typeof filtros !== "object" || Array.isArray(filtros)) {
+        throw new TypeError("Los filtros de búsqueda no son válidos.");
+    }
+
+    const filtrosValidos = {
+        origin:
+            typeof filtros.origin === "string" ? filtros.origin.trim() : "",
+        destination:
+            typeof filtros.destination === "string" ? filtros.destination.trim() : "",
+        date: typeof filtros.date === "string" ? filtros.date.trim() : "",
+        time: typeof filtros.time === "string" ? filtros.time.trim() : "",
+        seats: Number.isFinite(Number(filtros.seats)) ? Number(filtros.seats) : 0,
+        minPrice: Number.isFinite(Number(filtros.minPrice)) ? Number(filtros.minPrice) : null,
+        maxPrice: Number.isFinite(Number(filtros.maxPrice)) ? Number(filtros.maxPrice) : null,
+    };
+
+    if (filtros.minPrice == null) filtrosValidos.minPrice = null;
+    if (filtros.maxPrice == null) filtrosValidos.maxPrice = null;
+
+    return obtenerViajes().filter((viaje) =>
+        coincideConFiltrosViaje(viaje, filtrosValidos)
+    );
 };
 
 const inicializarBusqueda = () => {

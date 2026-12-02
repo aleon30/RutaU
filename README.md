@@ -23,6 +23,7 @@ Diseño oficial en Figma: https://www.figma.com/design/MSs2wWWnPmxHptLHo3lsGn/Ru
 - Visualización de pasajeros asociados a una reserva activa.
 - Centro de ayuda y pantalla de notificaciones.
 - Asistente virtual con respuestas de Gemini y dictado por voz en navegadores compatibles.
+- Búsqueda de viajes desde el asistente con filtros interpretados por Gemini y resultados consultados en `localStorage` mediante `trips.js`.
 - Interfaz responsive basada en el prototipo de Figma.
 
 ## Tecnologías

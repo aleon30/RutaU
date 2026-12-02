@@ -16,7 +16,40 @@ No inventes viajes, datos personales, pagos ni estados.
 No solicites contraseñas, tarjetas, documentos o claves privadas.
 Si corresponde, indica dónde realizar la acción dentro de RutaU.
 Si no puedes resolver la consulta, recomienda acudir al Centro de Ayuda.
+
+Cuando el usuario pregunte por viajes disponibles, opciones para viajar o
+solicite buscar un viaje, usa la herramienta buscar_viajes. Extrae solo filtros
+que el usuario haya indicado explícitamente o que estén claros por el contexto
+reciente. Devuelve los filtros en los campos origin, destination, date
+(YYYY-MM-DD), time (HH:mm), seats, minPrice y maxPrice. Si no indicó ningún
+filtro, invoca la herramienta con filtros vacíos; la aplicación le pedirá que
+especifique al menos uno. Nunca inventes resultados: los viajes se consultan
+localmente después de recibir los filtros.
 `;
+
+const herramientas = [
+  {
+    functionDeclarations: [
+      {
+        name: "buscar_viajes",
+        description:
+          "Buscar viajes en la lista local de RutaU usando los filtros proporcionados por el usuario.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            origin: { type: "STRING", description: "Lugar de salida" },
+            destination: { type: "STRING", description: "Destino" },
+            date: { type: "STRING", description: "Fecha en formato YYYY-MM-DD" },
+            time: { type: "STRING", description: "Hora de salida en formato HH:mm" },
+            seats: { type: "INTEGER", description: "Cantidad mínima de asientos" },
+            minPrice: { type: "NUMBER", description: "Precio mínimo por asiento" },
+            maxPrice: { type: "NUMBER", description: "Precio máximo por asiento" },
+          },
+        },
+      },
+    ],
+  },
+];
 
 const responderJson = (datos, estado = 200) =>
   new Response(JSON.stringify(datos), {
@@ -138,6 +171,7 @@ export default async (req) => {
         systemInstruction: {
           parts: [{ text: instrucciones }],
         },
+        tools: herramientas,
         contents: [
           ...historialValidado.map((mensaje) => ({
             role: mensaje.role === "assistant" ? "model" : "user",
@@ -195,6 +229,55 @@ export default async (req) => {
   }
 
   const candidato = datos?.candidates?.[0];
+  const llamadaHerramienta = candidato?.content?.parts?.find(
+    (parte) => parte?.functionCall?.name === "buscar_viajes"
+  )?.functionCall;
+
+  if (llamadaHerramienta) {
+    const argumentos =
+      llamadaHerramienta.args && typeof llamadaHerramienta.args === "object"
+        ? llamadaHerramienta.args
+        : {};
+    const filtros = {
+      origin:
+        typeof argumentos.origin === "string"
+          ? argumentos.origin.trim().slice(0, 100)
+          : "",
+      destination:
+        typeof argumentos.destination === "string"
+          ? argumentos.destination.trim().slice(0, 100)
+          : "",
+      date:
+        typeof argumentos.date === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(argumentos.date)
+          ? argumentos.date
+          : "",
+      time:
+        typeof argumentos.time === "string" &&
+        /^\d{2}:\d{2}$/.test(argumentos.time)
+          ? argumentos.time
+          : "",
+      seats:
+        Number.isSafeInteger(argumentos.seats) && argumentos.seats > 0
+          ? argumentos.seats
+          : null,
+      minPrice:
+        typeof argumentos.minPrice === "number" &&
+        Number.isFinite(argumentos.minPrice) &&
+        argumentos.minPrice >= 0
+          ? argumentos.minPrice
+          : null,
+      maxPrice:
+        typeof argumentos.maxPrice === "number" &&
+        Number.isFinite(argumentos.maxPrice) &&
+        argumentos.maxPrice >= 0
+          ? argumentos.maxPrice
+          : null,
+    };
+
+    return responderJson({ accion: "buscar_viajes", filtros });
+  }
+
   const partes = candidato?.content?.parts;
   const texto = Array.isArray(partes)
     ? partes

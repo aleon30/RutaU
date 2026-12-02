@@ -3811,6 +3811,12 @@ grid-template-columns: 1fr;
   margin-top: var(--space-1);
 }
 
+.assistant-message a {
+  color: var(--primario);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: underline;
+}
+
 .assistant-message--user {
   justify-self: end;
   background: var(--primario);
