@@ -72,6 +72,8 @@
   if (!form || !preguntaInput || !mensajes || !estado || !botonEnviar) return;
 
   const historial = [];
+  let ultimosViajesEncontrados = [];
+  let reservaPendiente = null;
   const SpeechRecognitionAPI =
     window.SpeechRecognition || window.webkitSpeechRecognition;
   let vozDisponible = false;
@@ -324,6 +326,134 @@
     mensajes.scrollTop = mensajes.scrollHeight;
   };
 
+  const agregarConfirmacionReserva = (
+    viaje,
+    nombrePasajero,
+    datosActualizados = false
+  ) => {
+    const mensaje = document.createElement("div");
+    mensaje.className = "assistant-message assistant-message--bot";
+
+    const titulo = document.createElement("p");
+    titulo.textContent = datosActualizados
+      ? "Los datos del viaje cambiaron. Revisa la información actualizada y confirma:"
+      : "Confirma que deseas reservar este viaje:";
+    mensaje.append(titulo);
+
+    const detallesViaje = [
+      ["Ruta", `${viaje.origin} → ${viaje.destination}`],
+      ["Fecha", viaje.date],
+      ["Hora de salida", viaje.departureTime],
+      ["Hora estimada de llegada", viaje.arrivalTime],
+      ["Asientos disponibles", String(viaje.seats)],
+      ["Precio por asiento", `S/ ${Number(viaje.price).toFixed(2)}`],
+      ["Conductor", viaje.driverName],
+      ["Universidad", viaje.university],
+      ["Viajes realizados", String(viaje.driverTrips ?? "No indicado")],
+      ["Calificación", String(viaje.driverRating ?? "No indicada")],
+      ["Vehículo", viaje.vehicleModel],
+      ["Color", viaje.vehicleColor],
+      ["Placa", viaje.licensePlate],
+      ["Reserva a nombre de", nombrePasajero],
+    ];
+    const lista = document.createElement("ul");
+
+    detallesViaje.forEach(([etiqueta, valor]) => {
+      const item = document.createElement("li");
+      item.textContent = `${etiqueta}: ${valor || "No indicado"}`;
+      lista.append(item);
+    });
+
+    const pregunta = document.createElement("p");
+    pregunta.textContent =
+      "Responde «Sí, confirmar» para reservar o «No» para cancelar.";
+    mensaje.append(lista, pregunta);
+    mensajes.append(mensaje);
+    mensajes.scrollTop = mensajes.scrollHeight;
+  };
+
+  const describirErrorReserva = (codigo) => {
+    const errores = {
+      login_required: "Inicia sesión para poder reservar un viaje.",
+      session_changed:
+        "La cuenta cambió después de la confirmación. Vuelve a solicitar la reserva con la cuenta correcta.",
+      not_found: "Ese viaje ya no está disponible en la lista de viajes.",
+      own_trip: "No puedes reservar un asiento en un viaje que publicaste tú.",
+      already_reserved: "Ya tienes una reserva activa para ese viaje.",
+      no_seats: "Lo siento, ese viaje ya no tiene asientos disponibles.",
+      invalid_confirmation:
+        "No pude validar la confirmación. Vuelve a seleccionar el viaje.",
+    };
+
+    return errores[codigo] || "No se pudo preparar la reserva. Inténtalo de nuevo.";
+  };
+
+  const solicitarConfirmacionReserva = (tripId) => {
+    reservaPendiente = null;
+
+    if (!ultimosViajesEncontrados.length) {
+      return {
+        texto:
+          "Primero busca los viajes disponibles y luego dime cuál quieres reservar.",
+      };
+    }
+
+    const candidato = tripId
+      ? ultimosViajesEncontrados.find(
+          (viaje) => String(viaje.id) === String(tripId)
+        )
+      : ultimosViajesEncontrados.length === 1
+        ? ultimosViajesEncontrados[0]
+        : null;
+
+    if (!candidato) {
+      return {
+        texto:
+          "Encontré varias opciones. Indícame la ruta y hora del viaje que quieres reservar para evitar confusiones.",
+        viajes: ultimosViajesEncontrados,
+      };
+    }
+
+    if (typeof window.RutaU?.prepararReservaViaje !== "function") {
+      throw new Error(
+        "La reserva de viajes no está disponible. Recarga la página y vuelve a intentarlo."
+      );
+    }
+
+    const resultado = window.RutaU.prepararReservaViaje(candidato.id);
+    if (!resultado.ok) {
+      return { texto: describirErrorReserva(resultado.codigo) };
+    }
+
+    reservaPendiente = {
+      id: candidato.id,
+      viaje: resultado.viaje,
+      nombrePasajero: resultado.nombrePasajero,
+      correoPasajero: resultado.correoPasajero,
+    };
+
+    return {
+      viaje: resultado.viaje,
+      nombrePasajero: resultado.nombrePasajero,
+    };
+  };
+
+  const esConfirmacionPositiva = (texto) => {
+    const respuesta = texto
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .toLowerCase()
+      .replace(/[.!?]+$/, "");
+
+    return /^(?:si(?:,?\s*(?:confirmo(?: la reserva)?|confirmar|reserva|reservar|reservalo|hazlo|por favor|de acuerdo))?|confirmo(?: la reserva)?|confirmar|de acuerdo|acepto|hazlo|reservalo|reservar)(?:[.!])?$/.test(
+      respuesta
+    );
+  };
+
+  const esConfirmacionNegativa = (texto) =>
+    /^(no|cancelar|mejor no|no confirmo)(?:\b|[,!.])/iu.test(texto.trim());
+
   const responderBusquedaViajes = (filtros) => {
     const tieneFiltros = Object.entries(filtros).some(
       ([campo, valor]) =>
@@ -377,12 +507,97 @@
     mostrarEstado("Consultando al asistente…");
 
     try {
+      if (reservaPendiente && esConfirmacionPositiva(pregunta)) {
+        const reserva = reservaPendiente;
+        if (typeof window.RutaU?.confirmarReservaViaje !== "function") {
+          throw new Error(
+            "La reserva de viajes no está disponible. Recarga la página y vuelve a intentarlo."
+          );
+        }
+
+        const resultado = window.RutaU.confirmarReservaViaje(
+          reserva.id,
+          reserva.viaje,
+          reserva.correoPasajero,
+          reserva.nombrePasajero
+        );
+        let respuestaConfirmacion;
+
+        if (resultado.ok) {
+          reservaPendiente = null;
+          respuestaConfirmacion = `¡Reserva confirmada! Se reservó un asiento en ${resultado.viaje.origin} → ${resultado.viaje.destination} a nombre de ${resultado.nombrePasajero}. Quedan ${resultado.viaje.seats} asiento${resultado.viaje.seats === 1 ? "" : "s"} disponible${resultado.viaje.seats === 1 ? "" : "s"}.`;
+        } else if (resultado.codigo === "trip_changed" && resultado.viaje) {
+          reservaPendiente = {
+            id: reserva.id,
+            viaje: resultado.viaje,
+            nombrePasajero: reserva.nombrePasajero,
+            correoPasajero: reserva.correoPasajero,
+          };
+          agregarConfirmacionReserva(
+            resultado.viaje,
+            reserva.nombrePasajero,
+            true
+          );
+          respuestaConfirmacion =
+            "Los datos del viaje cambiaron desde que pedí tu confirmación. Revisa los datos actualizados y vuelve a confirmar.";
+        } else {
+          reservaPendiente = null;
+          respuestaConfirmacion = describirErrorReserva(resultado.codigo);
+        }
+
+        if (resultado.codigo !== "trip_changed") {
+          agregarMensaje(respuestaConfirmacion, "bot");
+        }
+        historial.push(
+          { role: "user", content: pregunta },
+          { role: "assistant", content: respuestaConfirmacion.slice(0, 500) }
+        );
+        if (historial.length > 10) {
+          historial.splice(0, historial.length - 10);
+        }
+        preguntaInput.value = "";
+        mostrarEstado("Puedes hacer otra pregunta.");
+        return;
+      }
+
+      if (reservaPendiente && esConfirmacionNegativa(pregunta)) {
+        reservaPendiente = null;
+        const respuestaConfirmacion =
+          "De acuerdo, no reservé el viaje. Puedes buscar otro cuando quieras.";
+        agregarMensaje(respuestaConfirmacion, "bot");
+        historial.push(
+          { role: "user", content: pregunta },
+          { role: "assistant", content: respuestaConfirmacion }
+        );
+        if (historial.length > 10) {
+          historial.splice(0, historial.length - 10);
+        }
+        preguntaInput.value = "";
+        mostrarEstado("Puedes hacer otra pregunta.");
+        return;
+      }
+
       const respuesta = await fetch("/.netlify/functions/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ pregunta, historial }),
+        body: JSON.stringify({
+          pregunta,
+          historial,
+          viajesEncontrados: ultimosViajesEncontrados.slice(0, 20).map(
+            (viaje) => ({
+              id: viaje.id,
+              origin: viaje.origin,
+              destination: viaje.destination,
+              date: viaje.date,
+              departureTime: viaje.departureTime,
+              arrivalTime: viaje.arrivalTime,
+              seats: viaje.seats,
+              price: viaje.price,
+            })
+          ),
+        }),
       });
 
       let datos;
@@ -410,12 +625,28 @@
       let textoRespuesta;
       let contenidoHistorial;
       let viajesEncontrados;
+      let opcionesReserva;
+      let confirmacionReserva;
 
       if (datos.accion === "buscar_viajes") {
         const respuestaBusqueda = responderBusquedaViajes(datos.filtros || {});
         textoRespuesta = respuestaBusqueda.texto;
         contenidoHistorial = respuestaBusqueda.contenidoHistorial;
         viajesEncontrados = respuestaBusqueda.viajes;
+        ultimosViajesEncontrados = viajesEncontrados || [];
+        reservaPendiente = null;
+      } else if (datos.accion === "preparar_reserva") {
+        const resultadoReserva = solicitarConfirmacionReserva(datos.tripId);
+        textoRespuesta =
+          resultadoReserva.texto ||
+          "Revisa los datos del viaje antes de confirmar la reserva.";
+        contenidoHistorial =
+          resultadoReserva.contenidoHistorial ||
+          textoRespuesta.slice(0, 500);
+        opcionesReserva = resultadoReserva.viajes;
+        confirmacionReserva = resultadoReserva.viaje
+          ? resultadoReserva
+          : null;
       } else if (typeof datos.texto === "string" && datos.texto.trim()) {
         textoRespuesta = datos.texto.trim();
         contenidoHistorial = textoRespuesta.slice(0, 500);
@@ -425,6 +656,14 @@
 
       if (viajesEncontrados?.length) {
         agregarResultadosViajes(viajesEncontrados);
+      } else if (confirmacionReserva) {
+        agregarConfirmacionReserva(
+          confirmacionReserva.viaje,
+          confirmacionReserva.nombrePasajero
+        );
+      } else if (opcionesReserva?.length) {
+        agregarMensaje(textoRespuesta, "bot");
+        agregarResultadosViajes(opcionesReserva);
       } else {
         agregarMensaje(textoRespuesta, "bot");
       }

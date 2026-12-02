@@ -24,6 +24,7 @@ Diseño oficial en Figma: https://www.figma.com/design/MSs2wWWnPmxHptLHo3lsGn/Ru
 - Centro de ayuda y pantalla de notificaciones.
 - Asistente virtual con respuestas de Gemini y dictado por voz en navegadores compatibles.
 - Búsqueda de viajes desde el asistente con filtros interpretados por Gemini y resultados consultados en `localStorage` mediante `trips.js`.
+- Reserva desde el asistente con selección del viaje, revisión de sus datos y confirmación explícita antes de descontar un asiento.
 - Interfaz responsive basada en el prototipo de Figma.
 
 ## Tecnologías

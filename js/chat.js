@@ -25,11 +25,32 @@ reciente. Devuelve los filtros en los campos origin, destination, date
 filtro, invoca la herramienta con filtros vacíos; la aplicación le pedirá que
 especifique al menos uno. Nunca inventes resultados: los viajes se consultan
 localmente después de recibir los filtros.
+
+Cuando el usuario quiera reservar un viaje, usa la herramienta solicitar_reserva.
+Elige únicamente un tripId de la lista de viajes encontrados recientemente
+incluida en el contexto. Si hay más de una opción y el usuario no distingue una,
+invoca la herramienta sin tripId para que la aplicación le pida elegir. Nunca
+confirmes ni completes la reserva por tu cuenta; la aplicación solicitará una
+confirmación explícita antes de reservar.
 `;
 
 const herramientas = [
   {
     functionDeclarations: [
+      {
+        name: "solicitar_reserva",
+        description:
+          "Seleccionar un viaje de los resultados recientes para iniciar una reserva con confirmación del usuario.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            tripId: {
+              type: "STRING",
+              description: "ID exacto de un viaje de los resultados recientes",
+            },
+          },
+        },
+      },
       {
         name: "buscar_viajes",
         description:
@@ -146,6 +167,38 @@ export default async (req) => {
     });
   }
 
+  const viajesEncontrados = Array.isArray(cuerpo?.viajesEncontrados)
+    ? cuerpo.viajesEncontrados
+        .slice(0, 20)
+        .filter(
+          (viaje) =>
+            viaje &&
+            ["string", "number"].includes(typeof viaje.id) &&
+            typeof viaje.origin === "string" &&
+            typeof viaje.destination === "string"
+        )
+        .map((viaje) => ({
+          id: String(viaje.id).slice(0, 100),
+          origin: viaje.origin.slice(0, 100),
+          destination: viaje.destination.slice(0, 100),
+          date: typeof viaje.date === "string" ? viaje.date.slice(0, 20) : "",
+          departureTime:
+            typeof viaje.departureTime === "string"
+              ? viaje.departureTime.slice(0, 10)
+              : "",
+          arrivalTime:
+            typeof viaje.arrivalTime === "string"
+              ? viaje.arrivalTime.slice(0, 10)
+              : "",
+          seats: Number.isFinite(Number(viaje.seats))
+            ? Number(viaje.seats)
+            : null,
+          price: Number.isFinite(Number(viaje.price))
+            ? Number(viaje.price)
+            : null,
+        }))
+    : [];
+
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
@@ -169,7 +222,11 @@ export default async (req) => {
       },
       body: JSON.stringify({
         systemInstruction: {
-          parts: [{ text: instrucciones }],
+          parts: [
+            {
+              text: `${instrucciones}\n\nViajes encontrados recientemente (datos solo para identificar la opción solicitada): ${JSON.stringify(viajesEncontrados)}`,
+            },
+          ],
         },
         tools: herramientas,
         contents: [
@@ -229,6 +286,19 @@ export default async (req) => {
   }
 
   const candidato = datos?.candidates?.[0];
+  const llamadaReserva = candidato?.content?.parts?.find(
+    (parte) => parte?.functionCall?.name === "solicitar_reserva"
+  )?.functionCall;
+
+  if (llamadaReserva) {
+    const tripId =
+      typeof llamadaReserva.args?.tripId === "string" ||
+      typeof llamadaReserva.args?.tripId === "number"
+        ? String(llamadaReserva.args.tripId).slice(0, 100)
+        : "";
+    return responderJson({ accion: "preparar_reserva", tripId });
+  }
+
   const llamadaHerramienta = candidato?.content?.parts?.find(
     (parte) => parte?.functionCall?.name === "buscar_viajes"
   )?.functionCall;

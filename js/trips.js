@@ -326,10 +326,10 @@ const obtenerIdentidadReserva = () => {
     };
 };
 
-const esCreadorDelViaje = (viaje) => Boolean(
-    usuarioReservaActual
+const esCreadorDelViaje = (viaje, usuario = usuarioReservaActual) => Boolean(
+    usuario
     && typeof viaje.driverEmail === "string"
-    && viaje.driverEmail.trim().toLowerCase() === usuarioReservaActual.correo
+    && viaje.driverEmail.trim().toLowerCase() === usuario.correo
 );
 
 const guardarNotificacion = (correo, titulo, mensaje, idViaje) => {
@@ -683,53 +683,147 @@ const obtenerDetalleViajeGuardado = () => {
     return { viajes, indice, viaje: viajes[indice] };
 };
 
-const reservarAsiento = () => {
-    if (!idViajeDetalle || !usuarioReservaActual) {
-        mostrarMensajeReserva(
-            "No pudimos identificar tu cuenta. Inicia sesión nuevamente.",
-            "error"
-        );
-        return;
-    }
+const obtenerDatosPublicosViaje = (viaje) => ({
+    id: String(viaje.id),
+    origin: viaje.origin,
+    destination: viaje.destination,
+    date: viaje.date,
+    departureTime: viaje.departureTime,
+    arrivalTime: viaje.arrivalTime,
+    seats: Number(viaje.seats),
+    price: Number(viaje.price),
+    driverName: viaje.driverName,
+    university: viaje.university,
+    driverTrips: viaje.driverTrips,
+    driverRating: viaje.driverRating,
+    vehicleModel: viaje.vehicleModel,
+    vehicleColor: viaje.vehicleColor,
+    licensePlate: viaje.licensePlate,
+});
 
-    const detalle = obtenerDetalleViajeGuardado();
-    if (!detalle) {
-        mostrarDetalleViaje();
-        return;
-    }
+const verificarReservaPorId = (id) => {
+    const usuario = obtenerIdentidadReserva();
+    if (!usuario) return { ok: false, codigo: "login_required" };
 
-    const { viajes, indice, viaje } = detalle;
-    if (esCreadorDelViaje(viaje)) {
-        actualizarControlesReserva(viaje);
-        return;
+    const viajes = obtenerViajes();
+    const indice = viajes.findIndex((viaje) => String(viaje.id) === String(id));
+    if (indice === -1) return { ok: false, codigo: "not_found" };
+
+    const viaje = viajes[indice];
+    if (esCreadorDelViaje(viaje, usuario)) {
+        return { ok: false, codigo: "own_trip", viaje };
     }
 
     const reservas = obtenerReservasDeViaje(viaje);
     const reservaPropia = reservas.find((reserva) =>
         reserva
         && typeof reserva.email === "string"
-        && reserva.email.trim().toLowerCase() === usuarioReservaActual.correo
+        && reserva.email.trim().toLowerCase() === usuario.correo
     );
     if (reservaPropia?.active) {
-        mostrarDetalleViaje();
-        return;
+        return { ok: false, codigo: "already_reserved", viaje };
     }
 
     const asientosDisponibles = Number(viaje.seats);
     if (!Number.isFinite(asientosDisponibles) || asientosDisponibles <= 0) {
-        mostrarDetalleViaje();
-        return;
+        return { ok: false, codigo: "no_seats", viaje };
     }
 
-    viaje.seats = asientosDisponibles - 1;
+    return {
+        ok: true,
+        usuario,
+        viajes,
+        indice,
+        viaje,
+        reservas,
+        reservaPropia,
+    };
+};
+
+const prepararReservaPorId = (id) => {
+    const resultado = verificarReservaPorId(id);
+    if (!resultado.ok) {
+        return {
+            ok: false,
+            codigo: resultado.codigo,
+            ...(resultado.viaje
+                ? { viaje: obtenerDatosPublicosViaje(resultado.viaje) }
+                : {}),
+        };
+    }
+
+    return {
+        ok: true,
+        viaje: obtenerDatosPublicosViaje(resultado.viaje),
+        nombrePasajero: resultado.usuario.nombre,
+        correoPasajero: resultado.usuario.correo,
+    };
+};
+
+const reservarViajePorId = (
+    id,
+    viajeConfirmado,
+    correoConfirmado,
+    nombreConfirmado
+) => {
+    const resultado = verificarReservaPorId(id);
+    if (!resultado.ok) {
+        return {
+            ok: false,
+            codigo: resultado.codigo,
+            ...(resultado.viaje
+                ? { viaje: obtenerDatosPublicosViaje(resultado.viaje) }
+                : {}),
+        };
+    }
+
+    if (
+        (correoConfirmado && correoConfirmado !== resultado.usuario.correo)
+        || (nombreConfirmado && nombreConfirmado !== resultado.usuario.nombre)
+    ) {
+        return { ok: false, codigo: "session_changed" };
+    }
+
+    const { usuario, viajes, indice, viaje, reservas, reservaPropia } = resultado;
+    const viajeActual = obtenerDatosPublicosViaje(viaje);
+    const camposConfirmacion = [
+        "origin",
+        "destination",
+        "date",
+        "departureTime",
+        "arrivalTime",
+        "seats",
+        "price",
+        "driverName",
+        "university",
+        "driverTrips",
+        "driverRating",
+        "vehicleModel",
+        "vehicleColor",
+        "licensePlate",
+    ];
+    const cambioDesdeConfirmacion = viajeConfirmado
+        && camposConfirmacion.some(
+            (campo) => viajeConfirmado[campo] !== viajeActual[campo]
+        );
+
+    if (cambioDesdeConfirmacion) {
+        return {
+            ok: false,
+            codigo: "trip_changed",
+            viaje: viajeActual,
+        };
+    }
+
+    viaje.seats = Number(viaje.seats) - 1;
     viaje.reservations = reservas;
     if (reservaPropia) {
-        reservaPropia.name = usuarioReservaActual.nombre;
+        reservaPropia.name = usuario.nombre;
         reservaPropia.active = true;
     } else {
         reservas.push({
-            email: usuarioReservaActual.correo,
-            name: usuarioReservaActual.nombre,
+            email: usuario.correo,
+            name: usuario.nombre,
             active: true,
         });
     }
@@ -740,10 +834,56 @@ const reservarAsiento = () => {
         guardarNotificacion(
             viaje.driverEmail,
             "Nuevo pasajero",
-            `${usuarioReservaActual.nombre || usuarioReservaActual.correo} reservó un asiento en tu viaje: ${viaje.origin} → ${viaje.destination}.`,
+            `${usuario.nombre || usuario.correo} reservó un asiento en tu viaje: ${viaje.origin} → ${viaje.destination}.`,
             viaje.id
         );
     }
+
+    return {
+        ok: true,
+        viaje: obtenerDatosPublicosViaje(viaje),
+        nombrePasajero: usuario.nombre,
+        correoPasajero: usuario.correo,
+    };
+};
+
+window.RutaU.prepararReservaViaje = (id) => prepararReservaPorId(id);
+window.RutaU.confirmarReservaViaje = (
+    id,
+    viajeConfirmado,
+    correoConfirmado,
+    nombreConfirmado
+) => {
+    if (!viajeConfirmado || typeof viajeConfirmado !== "object") {
+        return { ok: false, codigo: "invalid_confirmation" };
+    }
+
+    return reservarViajePorId(
+        id,
+        viajeConfirmado,
+        correoConfirmado,
+        nombreConfirmado
+    );
+};
+
+const reservarAsiento = () => {
+    if (!idViajeDetalle || !usuarioReservaActual) {
+        mostrarMensajeReserva(
+            "No pudimos identificar tu cuenta. Inicia sesión nuevamente.",
+            "error"
+        );
+        return;
+    }
+
+    const resultado = reservarViajePorId(idViajeDetalle);
+    if (!resultado.ok && resultado.codigo === "own_trip") {
+        const viaje = obtenerViajes().find(
+            (elemento) => String(elemento.id) === String(idViajeDetalle)
+        );
+        if (viaje) actualizarControlesReserva(viaje);
+        return;
+    }
+
     mostrarDetalleViaje();
 };
 
