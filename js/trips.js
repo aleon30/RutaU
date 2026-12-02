@@ -629,6 +629,152 @@ const publicarViaje = (evento) => {
     location.href = "buscar_viaje.html";
 };
 
+const validarDatosPublicacionViaje = (datos) => {
+    if (!datos || typeof datos !== "object" || Array.isArray(datos)) {
+        return { ok: false, codigo: "invalid_data" };
+    }
+
+    const camposTexto = [
+        "origin",
+        "destination",
+        "date",
+        "departureTime",
+        "arrivalTime",
+        "university",
+        "vehicleModel",
+        "vehicleColor",
+        "licensePlate",
+    ];
+    const datosNormalizados = Object.fromEntries(
+        camposTexto.map((campo) => [
+            campo,
+            typeof datos[campo] === "string" ? datos[campo].trim() : "",
+        ])
+    );
+    const camposFaltantes = camposTexto.filter(
+        (campo) => !datosNormalizados[campo]
+    );
+
+    if (camposFaltantes.length) {
+        return {
+            ok: false,
+            codigo: "missing_fields",
+            camposFaltantes,
+        };
+    }
+
+    const fecha = datosNormalizados.date;
+    const fechaValida =
+        /^\d{4}-\d{2}-\d{2}$/.test(fecha)
+        && !Number.isNaN(new Date(`${fecha}T00:00:00.000Z`).getTime())
+        && new Date(`${fecha}T00:00:00.000Z`).toISOString().slice(0, 10) === fecha;
+    if (!fechaValida) {
+        return { ok: false, codigo: "invalid_date" };
+    }
+
+    const horaValida = (hora) =>
+        /^\d{2}:\d{2}$/.test(hora)
+        && Number(hora.slice(0, 2)) <= 23
+        && Number(hora.slice(3, 5)) <= 59;
+    if (
+        !horaValida(datosNormalizados.departureTime)
+        || !horaValida(datosNormalizados.arrivalTime)
+    ) {
+        return { ok: false, codigo: "invalid_time" };
+    }
+
+    const asientos = Number(datos.seats);
+    if (!Number.isSafeInteger(asientos) || asientos < 1) {
+        return { ok: false, codigo: "invalid_seats" };
+    }
+
+    const precio = Number(datos.price);
+    if (!Number.isFinite(precio) || precio <= 0) {
+        return { ok: false, codigo: "invalid_price" };
+    }
+
+    return {
+        ok: true,
+        datos: {
+            ...datosNormalizados,
+            seats: asientos,
+            price: precio,
+        },
+    };
+};
+
+const prepararPublicacionViaje = (datos) => {
+    const resultado = validarDatosPublicacionViaje(datos);
+    if (!resultado.ok) return resultado;
+
+    const usuario = obtenerIdentidadReserva();
+    if (!usuario) return { ok: false, codigo: "login_required" };
+    if (!usuario.nombre.trim()) {
+        return { ok: false, codigo: "missing_driver_name" };
+    }
+
+    return {
+        ok: true,
+        datos: resultado.datos,
+        nombreConductor: usuario.nombre,
+        correoConductor: usuario.correo,
+    };
+};
+
+const confirmarPublicacionViaje = (
+    datos,
+    correoConfirmado,
+    nombreConfirmado
+) => {
+    const usuario = obtenerIdentidadReserva();
+    if (!usuario) return { ok: false, codigo: "login_required" };
+    if (!usuario.nombre.trim()) {
+        return { ok: false, codigo: "missing_driver_name" };
+    }
+    if (
+        (correoConfirmado && correoConfirmado !== usuario.correo)
+        || (nombreConfirmado && nombreConfirmado !== usuario.nombre)
+    ) {
+        return { ok: false, codigo: "session_changed" };
+    }
+
+    const resultado = validarDatosPublicacionViaje(datos);
+    if (!resultado.ok) return resultado;
+
+    const viajes = obtenerViajes();
+    const ids = viajes
+        .map((viaje) => Number(viaje?.id))
+        .filter((id) => Number.isSafeInteger(id) && id >= 0);
+    let id = Math.max(0, ...ids) + 1;
+    while (viajes.some((viaje) => String(viaje?.id) === String(id))) {
+        id += 1;
+    }
+
+    const viaje = {
+        id,
+        ...resultado.datos,
+        totalSeats: resultado.datos.seats,
+        driverName: usuario.nombre,
+        driverEmail: usuario.correo,
+    };
+    viajes.push(viaje);
+    guardarDatos(CLAVE_VIAJES, viajes);
+
+    return {
+        ok: true,
+        viaje,
+        nombreConductor: usuario.nombre,
+    };
+};
+
+window.RutaU.prepararPublicacionViaje = (datos) =>
+    prepararPublicacionViaje(datos);
+window.RutaU.confirmarPublicacionViaje = (
+    datos,
+    correoConfirmado,
+    nombreConfirmado
+) => confirmarPublicacionViaje(datos, correoConfirmado, nombreConfirmado);
+
 const mostrarDetalleViaje = () => {
     const id = new URLSearchParams(location.search).get("id");
     if (!id) {

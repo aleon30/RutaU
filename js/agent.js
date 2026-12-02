@@ -12,7 +12,7 @@
             <header class="assistant-panel-header">
               <div>
                 <h2 id="assistant-title">Asistente RutaU</h2>
-                <p>Ayuda con tus viajes, reservas y seguridad</p>
+                <p>Ayuda con viajes, publicaciones, reservas y seguridad</p>
               </div>
             </header>
             <div class="assistant-messages" role="log" aria-live="polite" aria-relevant="additions">
@@ -21,7 +21,7 @@
               </p>
             </div>
             <p class="assistant-connection-status" id="assistant-status" role="status">
-              Puedes preguntar sobre reservas, cancelaciones y seguridad.
+              Puedes buscar o publicar viajes, gestionar reservas y consultar seguridad.
             </p>
             <form class="assistant-form">
               <label class="visually-hidden" for="assistant-question">
@@ -76,6 +76,8 @@
   let ultimasReservasActivas = [];
   let reservaPendiente = null;
   let cancelacionPendiente = null;
+  let datosPublicacionPendientes = {};
+  let publicacionPendiente = null;
   const SpeechRecognitionAPI =
     window.SpeechRecognition || window.webkitSpeechRecognition;
   let vozDisponible = false;
@@ -331,6 +333,19 @@
     mensajes.scrollTop = mensajes.scrollHeight;
   };
 
+  const crearUrlBusquedaViajes = () => {
+    const paginaActual = window.location.pathname;
+    const inicioPaginas = paginaActual.indexOf("/pages/");
+    const rutaBase =
+      inicioPaginas >= 0
+        ? paginaActual.slice(0, inicioPaginas + 1)
+        : paginaActual.slice(0, paginaActual.lastIndexOf("/") + 1);
+    return new URL(
+      `${rutaBase}pages/viajes/buscar_viaje.html`,
+      window.location.origin
+    );
+  };
+
   const agregarConfirmacionReserva = (
     viaje,
     nombrePasajero,
@@ -421,6 +436,49 @@
     mensajes.scrollTop = mensajes.scrollHeight;
   };
 
+  const agregarConfirmacionPublicacion = (
+    viaje,
+    nombreConductor,
+    datosActualizados = false
+  ) => {
+    const mensaje = document.createElement("div");
+    mensaje.className = "assistant-message assistant-message--bot";
+
+    const titulo = document.createElement("p");
+    titulo.textContent = datosActualizados
+      ? "Actualicé los datos del viaje. Revísalos antes de publicarlo:"
+      : "Confirma que deseas publicar este viaje:";
+    mensaje.append(titulo);
+
+    const detallesViaje = [
+      ["Ruta", `${viaje.origin} → ${viaje.destination}`],
+      ["Fecha", viaje.date],
+      ["Hora de salida", viaje.departureTime],
+      ["Hora estimada de llegada", viaje.arrivalTime],
+      ["Asientos disponibles", String(viaje.seats)],
+      ["Precio por asiento", `S/ ${Number(viaje.price).toFixed(2)}`],
+      ["Conductor", nombreConductor],
+      ["Universidad", viaje.university],
+      ["Vehículo", viaje.vehicleModel],
+      ["Color", viaje.vehicleColor],
+      ["Placa", viaje.licensePlate],
+    ];
+    const lista = document.createElement("ul");
+
+    detallesViaje.forEach(([etiqueta, valor]) => {
+      const item = document.createElement("li");
+      item.textContent = `${etiqueta}: ${valor || "No indicado"}`;
+      lista.append(item);
+    });
+
+    const pregunta = document.createElement("p");
+    pregunta.textContent =
+      "Responde «Sí, confirmar» para publicar o «No» para descartarlo.";
+    mensaje.append(lista, pregunta);
+    mensajes.append(mensaje);
+    mensajes.scrollTop = mensajes.scrollHeight;
+  };
+
   const describirErrorReserva = (codigo) => {
     const errores = {
       login_required: "Inicia sesión para poder reservar un viaje.",
@@ -440,6 +498,8 @@
   const solicitarConfirmacionReserva = (tripId) => {
     reservaPendiente = null;
     cancelacionPendiente = null;
+    publicacionPendiente = null;
+    datosPublicacionPendientes = {};
 
     if (!ultimosViajesEncontrados.length) {
       return {
@@ -508,6 +568,8 @@
   const solicitarConfirmacionCancelacion = (tripId) => {
     cancelacionPendiente = null;
     reservaPendiente = null;
+    publicacionPendiente = null;
+    datosPublicacionPendientes = {};
 
     if (typeof window.RutaU?.listarReservasActivasUsuario !== "function") {
       throw new Error(
@@ -569,6 +631,116 @@
     return {
       viaje: resultado.viaje,
       nombrePasajero: resultado.nombrePasajero,
+    };
+  };
+
+  const camposPublicacion = [
+    ["origin", "lugar de salida"],
+    ["destination", "destino"],
+    ["date", "fecha (AAAA-MM-DD)"],
+    ["departureTime", "hora de salida (HH:mm)"],
+    ["arrivalTime", "hora estimada de llegada (HH:mm)"],
+    ["seats", "cantidad de asientos disponibles"],
+    ["price", "precio por asiento en soles"],
+    ["university", "universidad"],
+    ["vehicleModel", "modelo del vehículo"],
+    ["vehicleColor", "color del vehículo"],
+    ["licensePlate", "placa del vehículo"],
+  ];
+
+  const solicitarConfirmacionPublicacion = (datos, iniciarNuevo = false) => {
+    publicacionPendiente = null;
+    reservaPendiente = null;
+    cancelacionPendiente = null;
+    if (iniciarNuevo) datosPublicacionPendientes = {};
+
+    if (datos && typeof datos === "object" && !Array.isArray(datos)) {
+      camposPublicacion.forEach(([campo]) => {
+        const valor = datos[campo];
+        if (
+          (typeof valor === "string" && valor.trim())
+          || (typeof valor === "number" && Number.isFinite(valor))
+        ) {
+          datosPublicacionPendientes[campo] =
+            typeof valor === "string" ? valor.trim() : valor;
+        }
+      });
+    }
+
+    const camposFaltantes = camposPublicacion
+      .filter(([campo]) => {
+        const valor = datosPublicacionPendientes[campo];
+        return valor === undefined || valor === null || String(valor).trim() === "";
+      })
+      .map(([, etiqueta]) => etiqueta);
+
+    if (camposFaltantes.length) {
+      const listaFaltante = camposFaltantes
+        .map((campo) => `- ${campo}`)
+        .join("\n");
+      const texto =
+        `Para preparar el viaje necesito estos datos:\n${listaFaltante}\nEl nombre del conductor se tomará de tu cuenta.`;
+      return { texto, contenidoHistorial: texto };
+    }
+
+    if (typeof window.RutaU?.prepararPublicacionViaje !== "function") {
+      throw new Error(
+        "La publicación de viajes no está disponible. Recarga la página y vuelve a intentarlo."
+      );
+    }
+
+    const resultado = window.RutaU.prepararPublicacionViaje(
+      datosPublicacionPendientes
+    );
+    if (!resultado.ok) {
+      const errores = {
+        login_required:
+          "Inicia sesión con tu cuenta antes de publicar un viaje.",
+        missing_driver_name:
+          "Completa tu nombre en el perfil antes de publicar un viaje.",
+        invalid_date:
+          "La fecha no es válida. Indícala con el formato AAAA-MM-DD.",
+        invalid_time:
+          "Una de las horas no es válida. Usa el formato de 24 horas HH:mm.",
+        invalid_seats:
+          "La cantidad de asientos debe ser un número entero mayor que cero.",
+        invalid_price:
+          "El precio por asiento debe ser un número mayor que cero.",
+        invalid_data:
+          "No pude validar los datos del viaje. Vuelve a indicarlos.",
+      };
+      const faltantes = resultado.camposFaltantes
+        ?.map(
+          (campo) =>
+            camposPublicacion.find(([nombre]) => nombre === campo)?.[1] ||
+            campo
+        )
+        .join(", ");
+
+      return {
+        texto: faltantes
+          ? `Falta indicar: ${faltantes}.`
+          : errores[resultado.codigo] ||
+            "No se pudo validar el viaje. Revisa los datos e inténtalo nuevamente.",
+      };
+    }
+
+    const viaje = {
+      ...resultado.datos,
+      driverName: resultado.nombreConductor,
+    };
+    datosPublicacionPendientes = { ...resultado.datos };
+    publicacionPendiente = {
+      datos: resultado.datos,
+      viaje,
+      nombreConductor: resultado.nombreConductor,
+      correoConductor: resultado.correoConductor,
+    };
+
+    return {
+      datos: resultado.datos,
+      viaje,
+      nombreConductor: resultado.nombreConductor,
     };
   };
 
@@ -646,6 +818,89 @@
           ? window.RutaU.listarReservasActivasUsuario().slice(0, 20)
           : [];
       ultimasReservasActivas = reservasActivas;
+
+      if (publicacionPendiente && esConfirmacionPositiva(pregunta)) {
+        if (typeof window.RutaU?.confirmarPublicacionViaje !== "function") {
+          throw new Error(
+            "La publicación de viajes no está disponible. Recarga la página y vuelve a intentarlo."
+          );
+        }
+
+        const resultado = window.RutaU.confirmarPublicacionViaje(
+          publicacionPendiente.datos,
+          publicacionPendiente.correoConductor,
+          publicacionPendiente.nombreConductor
+        );
+        let respuestaConfirmacion;
+
+        if (resultado.ok) {
+          publicacionPendiente = null;
+          datosPublicacionPendientes = {};
+          respuestaConfirmacion =
+            `¡Viaje publicado a nombre de ${resultado.nombreConductor}! Abriré la búsqueda de viajes para que veas su tarjeta.`;
+        } else {
+          publicacionPendiente = null;
+          const errores = {
+            login_required:
+              "Inicia sesión con tu cuenta antes de publicar un viaje.",
+            missing_driver_name:
+              "Completa tu nombre en el perfil antes de publicar un viaje.",
+            session_changed:
+              "La cuenta cambió después de la confirmación. Vuelve a solicitar la publicación con la cuenta correcta.",
+            invalid_date:
+              "La fecha dejó de ser válida. Vuelve a indicar el viaje con formato AAAA-MM-DD.",
+            invalid_time:
+              "Una de las horas no es válida. Usa el formato de 24 horas HH:mm.",
+            invalid_seats:
+              "La cantidad de asientos debe ser un número entero mayor que cero.",
+            invalid_price:
+              "El precio por asiento debe ser un número mayor que cero.",
+          };
+          respuestaConfirmacion =
+            errores[resultado.codigo] ||
+            "No se pudo publicar el viaje. Revisa los datos e inténtalo nuevamente.";
+        }
+
+        agregarMensaje(respuestaConfirmacion, "bot");
+        historial.push(
+          { role: "user", content: pregunta },
+          { role: "assistant", content: respuestaConfirmacion.slice(0, 500) }
+        );
+        if (historial.length > 10) {
+          historial.splice(0, historial.length - 10);
+        }
+        preguntaInput.value = "";
+        mostrarEstado(
+          resultado.ok
+            ? "Viaje publicado. Abriendo la búsqueda..."
+            : "Puedes hacer otra pregunta."
+        );
+        if (resultado.ok) {
+          window.location.href = crearUrlBusquedaViajes().href;
+        }
+        return;
+      }
+
+      if (
+        (publicacionPendiente || Object.keys(datosPublicacionPendientes).length)
+        && esConfirmacionNegativa(pregunta)
+      ) {
+        publicacionPendiente = null;
+        datosPublicacionPendientes = {};
+        const respuestaConfirmacion =
+          "De acuerdo, no publicaré el viaje.";
+        agregarMensaje(respuestaConfirmacion, "bot");
+        historial.push(
+          { role: "user", content: pregunta },
+          { role: "assistant", content: respuestaConfirmacion }
+        );
+        if (historial.length > 10) {
+          historial.splice(0, historial.length - 10);
+        }
+        preguntaInput.value = "";
+        mostrarEstado("Puedes hacer otra pregunta.");
+        return;
+      }
 
       if (cancelacionPendiente && esConfirmacionPositiva(pregunta)) {
         const cancelacion = cancelacionPendiente;
@@ -851,6 +1106,7 @@
       let confirmacionReserva;
       let opcionesCancelacion;
       let confirmacionCancelacion;
+      let confirmacionPublicacion;
 
       if (datos.accion === "buscar_viajes") {
         const respuestaBusqueda = responderBusquedaViajes(datos.filtros || {});
@@ -860,6 +1116,8 @@
         ultimosViajesEncontrados = viajesEncontrados || [];
         reservaPendiente = null;
         cancelacionPendiente = null;
+        publicacionPendiente = null;
+        datosPublicacionPendientes = {};
       } else if (datos.accion === "preparar_reserva") {
         const resultadoReserva = solicitarConfirmacionReserva(datos.tripId);
         textoRespuesta =
@@ -886,6 +1144,20 @@
         confirmacionCancelacion = resultadoCancelacion.viaje
           ? resultadoCancelacion
           : null;
+      } else if (datos.accion === "preparar_publicacion") {
+        const resultadoPublicacion = solicitarConfirmacionPublicacion(
+          datos.datos,
+          datos.iniciarNuevo === true
+        );
+        textoRespuesta =
+          resultadoPublicacion.texto ||
+          "Revisa los datos antes de confirmar la publicación.";
+        contenidoHistorial =
+          resultadoPublicacion.contenidoHistorial ||
+          textoRespuesta.slice(0, 500);
+        confirmacionPublicacion = resultadoPublicacion.viaje
+          ? resultadoPublicacion
+          : null;
       } else if (typeof datos.texto === "string" && datos.texto.trim()) {
         textoRespuesta = datos.texto.trim();
         contenidoHistorial = textoRespuesta.slice(0, 500);
@@ -904,6 +1176,11 @@
         agregarConfirmacionCancelacion(
           confirmacionCancelacion.viaje,
           confirmacionCancelacion.nombrePasajero
+        );
+      } else if (confirmacionPublicacion) {
+        agregarConfirmacionPublicacion(
+          confirmacionPublicacion.viaje,
+          confirmacionPublicacion.nombreConductor
         );
       } else if (opcionesReserva?.length) {
         agregarMensaje(textoRespuesta, "bot");

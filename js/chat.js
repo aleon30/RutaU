@@ -39,6 +39,18 @@ activas del usuario incluida en el contexto. Si hay más de una reserva y no
 identifica cuál desea cancelar, invoca la herramienta sin tripId para que la
 aplicación le pida elegir. Nunca canceles la reserva por tu cuenta; la
 aplicación solicitará una confirmación explícita antes de modificarla.
+
+Cuando el usuario quiera publicar un viaje, usa la herramienta
+solicitar_publicacion. Extrae solo los datos que haya proporcionado
+explícitamente: origin, destination, date (YYYY-MM-DD), departureTime y
+arrivalTime (HH:mm), seats, price (en soles), university, vehicleModel,
+vehicleColor y licensePlate. No inventes datos y no pidas driverName: la
+aplicación usará el nombre de la cuenta iniciada. Si faltan datos, devuelve
+solo los campos conocidos para que la aplicación pida los demás. Cuando estén
+completos, la aplicación mostrará todos los datos y pedirá confirmación antes
+de publicar. Si el usuario está respondiendo a los datos faltantes, no reinicies
+el borrador. Si explícitamente empieza una publicación distinta, indica
+iniciarNuevo=true para descartar el borrador anterior.
 `;
 
 const herramientas = [
@@ -68,6 +80,56 @@ const herramientas = [
             tripId: {
               type: "STRING",
               description: "ID exacto de una reserva activa del usuario",
+            },
+          },
+        },
+      },
+      {
+        name: "solicitar_publicacion",
+        description:
+          "Proporcionar los datos conocidos de un viaje para validarlos y solicitar confirmación antes de publicarlo.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            origin: { type: "STRING", description: "Lugar de salida" },
+            destination: { type: "STRING", description: "Destino" },
+            date: { type: "STRING", description: "Fecha YYYY-MM-DD" },
+            departureTime: {
+              type: "STRING",
+              description: "Hora de salida HH:mm",
+            },
+            arrivalTime: {
+              type: "STRING",
+              description: "Hora estimada de llegada HH:mm",
+            },
+            seats: {
+              type: "INTEGER",
+              description: "Cantidad de asientos disponibles",
+            },
+            price: {
+              type: "NUMBER",
+              description: "Precio por asiento en soles",
+            },
+            university: {
+              type: "STRING",
+              description: "Universidad del conductor",
+            },
+            vehicleModel: {
+              type: "STRING",
+              description: "Modelo del vehículo",
+            },
+            vehicleColor: {
+              type: "STRING",
+              description: "Color del vehículo",
+            },
+            licensePlate: {
+              type: "STRING",
+              description: "Placa del vehículo",
+            },
+            iniciarNuevo: {
+              type: "BOOLEAN",
+              description:
+                "Verdadero solo cuando el usuario empieza explícitamente una publicación distinta a un borrador incompleto.",
             },
           },
         },
@@ -339,6 +401,57 @@ export default async (req) => {
   }
 
   const candidato = datos?.candidates?.[0];
+  const llamadaPublicacion = candidato?.content?.parts?.find(
+    (parte) => parte?.functionCall?.name === "solicitar_publicacion"
+  )?.functionCall;
+
+  if (llamadaPublicacion) {
+    const argumentos =
+      llamadaPublicacion.args
+      && typeof llamadaPublicacion.args === "object"
+      && !Array.isArray(llamadaPublicacion.args)
+        ? llamadaPublicacion.args
+        : {};
+    const datosPublicacion = {};
+    const camposTexto = [
+      ["origin", 100],
+      ["destination", 100],
+      ["date", 20],
+      ["departureTime", 10],
+      ["arrivalTime", 10],
+      ["university", 100],
+      ["vehicleModel", 100],
+      ["vehicleColor", 100],
+      ["licensePlate", 30],
+    ];
+
+    camposTexto.forEach(([campo, maximo]) => {
+      if (
+        typeof argumentos[campo] === "string"
+        && argumentos[campo].trim()
+      ) {
+        datosPublicacion[campo] = argumentos[campo].trim().slice(0, maximo);
+      }
+    });
+
+    ["seats", "price"].forEach((campo) => {
+      const valor = argumentos[campo];
+      if (
+        (typeof valor === "number" && Number.isFinite(valor))
+        || (typeof valor === "string" && valor.trim())
+      ) {
+        datosPublicacion[campo] =
+          typeof valor === "string" ? valor.trim().slice(0, 30) : valor;
+      }
+    });
+
+    return responderJson({
+      accion: "preparar_publicacion",
+      datos: datosPublicacion,
+      iniciarNuevo: argumentos.iniciarNuevo === true,
+    });
+  }
+
   const llamadaCancelacion = candidato?.content?.parts?.find(
     (parte) => parte?.functionCall?.name === "solicitar_cancelacion"
   )?.functionCall;
