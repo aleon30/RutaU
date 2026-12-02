@@ -32,6 +32,13 @@ incluida en el contexto. Si hay más de una opción y el usuario no distingue un
 invoca la herramienta sin tripId para que la aplicación le pida elegir. Nunca
 confirmes ni completes la reserva por tu cuenta; la aplicación solicitará una
 confirmación explícita antes de reservar.
+
+Cuando el usuario quiera cancelar una reserva, usa la herramienta
+solicitar_cancelacion. Elige únicamente un tripId de la lista de reservas
+activas del usuario incluida en el contexto. Si hay más de una reserva y no
+identifica cuál desea cancelar, invoca la herramienta sin tripId para que la
+aplicación le pida elegir. Nunca canceles la reserva por tu cuenta; la
+aplicación solicitará una confirmación explícita antes de modificarla.
 `;
 
 const herramientas = [
@@ -47,6 +54,20 @@ const herramientas = [
             tripId: {
               type: "STRING",
               description: "ID exacto de un viaje de los resultados recientes",
+            },
+          },
+        },
+      },
+      {
+        name: "solicitar_cancelacion",
+        description:
+          "Seleccionar una reserva activa del usuario para iniciar su cancelación con confirmación.",
+        parameters: {
+          type: "OBJECT",
+          properties: {
+            tripId: {
+              type: "STRING",
+              description: "ID exacto de una reserva activa del usuario",
             },
           },
         },
@@ -199,6 +220,38 @@ export default async (req) => {
         }))
     : [];
 
+  const reservasActivas = Array.isArray(cuerpo?.reservasActivas)
+    ? cuerpo.reservasActivas
+        .slice(0, 20)
+        .filter(
+          (viaje) =>
+            viaje &&
+            ["string", "number"].includes(typeof viaje.id) &&
+            typeof viaje.origin === "string" &&
+            typeof viaje.destination === "string"
+        )
+        .map((viaje) => ({
+          id: String(viaje.id).slice(0, 100),
+          origin: viaje.origin.slice(0, 100),
+          destination: viaje.destination.slice(0, 100),
+          date: typeof viaje.date === "string" ? viaje.date.slice(0, 20) : "",
+          departureTime:
+            typeof viaje.departureTime === "string"
+              ? viaje.departureTime.slice(0, 10)
+              : "",
+          arrivalTime:
+            typeof viaje.arrivalTime === "string"
+              ? viaje.arrivalTime.slice(0, 10)
+              : "",
+          seats: Number.isFinite(Number(viaje.seats))
+            ? Number(viaje.seats)
+            : null,
+          price: Number.isFinite(Number(viaje.price))
+            ? Number(viaje.price)
+            : null,
+        }))
+    : [];
+
   const apiKey = process.env.GEMINI_API_KEY;
 
   if (!apiKey) {
@@ -224,7 +277,7 @@ export default async (req) => {
         systemInstruction: {
           parts: [
             {
-              text: `${instrucciones}\n\nViajes encontrados recientemente (datos solo para identificar la opción solicitada): ${JSON.stringify(viajesEncontrados)}`,
+              text: `${instrucciones}\n\nViajes encontrados recientemente (datos solo para identificar la opción solicitada): ${JSON.stringify(viajesEncontrados)}\n\nReservas activas del usuario (datos solo para identificar la opción solicitada): ${JSON.stringify(reservasActivas)}`,
             },
           ],
         },
@@ -286,6 +339,19 @@ export default async (req) => {
   }
 
   const candidato = datos?.candidates?.[0];
+  const llamadaCancelacion = candidato?.content?.parts?.find(
+    (parte) => parte?.functionCall?.name === "solicitar_cancelacion"
+  )?.functionCall;
+
+  if (llamadaCancelacion) {
+    const tripId =
+      typeof llamadaCancelacion.args?.tripId === "string" ||
+      typeof llamadaCancelacion.args?.tripId === "number"
+        ? String(llamadaCancelacion.args.tripId).slice(0, 100)
+        : "";
+    return responderJson({ accion: "preparar_cancelacion", tripId });
+  }
+
   const llamadaReserva = candidato?.content?.parts?.find(
     (parte) => parte?.functionCall?.name === "solicitar_reserva"
   )?.functionCall;

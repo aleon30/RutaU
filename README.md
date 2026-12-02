@@ -25,6 +25,7 @@ Diseño oficial en Figma: https://www.figma.com/design/MSs2wWWnPmxHptLHo3lsGn/Ru
 - Asistente virtual con respuestas de Gemini y dictado por voz en navegadores compatibles.
 - Búsqueda de viajes desde el asistente con filtros interpretados por Gemini y resultados consultados en `localStorage` mediante `trips.js`.
 - Reserva desde el asistente con selección del viaje, revisión de sus datos y confirmación explícita antes de descontar un asiento.
+- Cancelación desde el asistente de reservas activas del usuario, con revisión del viaje y confirmación explícita antes de liberar el asiento.
 - Interfaz responsive basada en el prototipo de Figma.
 
 ## Tecnologías
@@ -127,7 +128,7 @@ En Netlify, configura `GEMINI_API_KEY` como variable de entorno del sitio.
 4. `js/chat.js` añade las instrucciones de RutaU y envía la conversación al modelo `gemini-3.5-flash-lite`. La clave `GEMINI_API_KEY` se lee en el entorno del servidor y no se expone al navegador.
 5. La función devuelve la respuesta como JSON. El cliente la muestra en el chat y conserva el historial en memoria durante la sesión de la página. Los errores de validación, conexión o respuesta se muestran en el estado del asistente.
 
-El asistente brinda orientación general sobre viajes, reservas, perfil y seguridad; no consulta ni modifica los datos de la aplicación.
+El asistente brinda orientación sobre viajes, reservas, perfil y seguridad. La búsqueda, reserva y cancelación de viajes se validan y ejecutan localmente desde `trips.js`; una reserva o cancelación solo se modifica después de que el usuario revise los datos y confirme explícitamente.
 
 ## Despliegue en Netlify
 

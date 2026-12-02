@@ -73,7 +73,9 @@
 
   const historial = [];
   let ultimosViajesEncontrados = [];
+  let ultimasReservasActivas = [];
   let reservaPendiente = null;
+  let cancelacionPendiente = null;
   const SpeechRecognitionAPI =
     window.SpeechRecognition || window.webkitSpeechRecognition;
   let vozDisponible = false;
@@ -274,12 +276,15 @@
     return mensaje;
   };
 
-  const agregarResultadosViajes = (viajes) => {
+  const agregarResultadosViajes = (
+    viajes,
+    tituloTexto = `Encontré ${viajes.length} viaje${viajes.length === 1 ? "" : "s"} que coincide${viajes.length === 1 ? "" : "n"} con tus filtros:`
+  ) => {
     const mensaje = document.createElement("div");
     mensaje.className = "assistant-message assistant-message--bot";
 
     const titulo = document.createElement("p");
-    titulo.textContent = `Encontré ${viajes.length} viaje${viajes.length === 1 ? "" : "s"} que coincide${viajes.length === 1 ? "" : "n"} con tus filtros:`;
+    titulo.textContent = tituloTexto;
     mensaje.append(titulo);
 
     const formatearFecha = (fecha) => {
@@ -372,6 +377,50 @@
     mensajes.scrollTop = mensajes.scrollHeight;
   };
 
+  const agregarConfirmacionCancelacion = (
+    viaje,
+    nombrePasajero,
+    datosActualizados = false
+  ) => {
+    const mensaje = document.createElement("div");
+    mensaje.className = "assistant-message assistant-message--bot";
+
+    const titulo = document.createElement("p");
+    titulo.textContent = datosActualizados
+      ? "Los datos del viaje cambiaron. Revisa la información actualizada antes de cancelar:"
+      : "Confirma que deseas cancelar tu reserva para este viaje:";
+    mensaje.append(titulo);
+
+    const detallesViaje = [
+      ["Ruta", `${viaje.origin} → ${viaje.destination}`],
+      ["Fecha", viaje.date],
+      ["Hora de salida", viaje.departureTime],
+      ["Hora estimada de llegada", viaje.arrivalTime],
+      ["Asientos disponibles", String(viaje.seats)],
+      ["Precio por asiento", `S/ ${Number(viaje.price).toFixed(2)}`],
+      ["Conductor", viaje.driverName],
+      ["Universidad", viaje.university],
+      ["Vehículo", viaje.vehicleModel],
+      ["Color", viaje.vehicleColor],
+      ["Placa", viaje.licensePlate],
+      ["Reserva a nombre de", nombrePasajero],
+    ];
+    const lista = document.createElement("ul");
+
+    detallesViaje.forEach(([etiqueta, valor]) => {
+      const item = document.createElement("li");
+      item.textContent = `${etiqueta}: ${valor || "No indicado"}`;
+      lista.append(item);
+    });
+
+    const pregunta = document.createElement("p");
+    pregunta.textContent =
+      "Responde «Sí, confirmar» para cancelar y liberar el asiento, o «No» para mantener la reserva.";
+    mensaje.append(lista, pregunta);
+    mensajes.append(mensaje);
+    mensajes.scrollTop = mensajes.scrollHeight;
+  };
+
   const describirErrorReserva = (codigo) => {
     const errores = {
       login_required: "Inicia sesión para poder reservar un viaje.",
@@ -390,6 +439,7 @@
 
   const solicitarConfirmacionReserva = (tripId) => {
     reservaPendiente = null;
+    cancelacionPendiente = null;
 
     if (!ultimosViajesEncontrados.length) {
       return {
@@ -426,6 +476,90 @@
     }
 
     reservaPendiente = {
+      id: candidato.id,
+      viaje: resultado.viaje,
+      nombrePasajero: resultado.nombrePasajero,
+      correoPasajero: resultado.correoPasajero,
+    };
+
+    return {
+      viaje: resultado.viaje,
+      nombrePasajero: resultado.nombrePasajero,
+    };
+  };
+
+  const describirErrorCancelacion = (codigo) => {
+    const errores = {
+      login_required: "Inicia sesión para cancelar una reserva.",
+      session_changed:
+        "La cuenta cambió después de la confirmación. Vuelve a solicitar la cancelación con la cuenta correcta.",
+      not_found: "Ese viaje ya no está disponible en la lista de viajes.",
+      no_active_reservation:
+        "No tienes una reserva activa para ese viaje. Puede que ya se haya cancelado.",
+      seat_limit:
+        "No se pudo liberar el asiento porque el viaje ya alcanzó su capacidad. Actualiza la página e inténtalo nuevamente.",
+      invalid_confirmation:
+        "No pude validar la confirmación. Vuelve a seleccionar la reserva.",
+    };
+
+    return errores[codigo] || "No se pudo preparar la cancelación. Inténtalo de nuevo.";
+  };
+
+  const solicitarConfirmacionCancelacion = (tripId) => {
+    cancelacionPendiente = null;
+    reservaPendiente = null;
+
+    if (typeof window.RutaU?.listarReservasActivasUsuario !== "function") {
+      throw new Error(
+        "No se pudieron consultar tus reservas. Recarga la página y vuelve a intentarlo."
+      );
+    }
+
+    ultimasReservasActivas = window.RutaU
+      .listarReservasActivasUsuario()
+      .slice(0, 20);
+
+    if (!ultimasReservasActivas.length) {
+      return {
+        texto:
+          "No encontré reservas activas en tu cuenta. Inicia sesión con la cuenta con la que reservaste el viaje e inténtalo nuevamente.",
+      };
+    }
+
+    const candidato = tripId
+      ? ultimasReservasActivas.find(
+          (viaje) => String(viaje.id) === String(tripId)
+        )
+      : ultimasReservasActivas.length === 1
+        ? ultimasReservasActivas[0]
+        : null;
+
+    if (!candidato) {
+      return tripId
+        ? {
+            texto:
+              "No pude identificar esa reserva entre tus reservas activas. Indica cuál de las opciones quieres cancelar.",
+            viajes: ultimasReservasActivas,
+          }
+        : {
+            texto:
+              "Tienes varias reservas activas. Indica cuál deseas cancelar:",
+            viajes: ultimasReservasActivas,
+          };
+    }
+
+    if (typeof window.RutaU?.prepararCancelacionReservaViaje !== "function") {
+      throw new Error(
+        "La cancelación de reservas no está disponible. Recarga la página y vuelve a intentarlo."
+      );
+    }
+
+    const resultado = window.RutaU.prepararCancelacionReservaViaje(candidato.id);
+    if (!resultado.ok) {
+      return { texto: describirErrorCancelacion(resultado.codigo) };
+    }
+
+    cancelacionPendiente = {
       id: candidato.id,
       viaje: resultado.viaje,
       nombrePasajero: resultado.nombrePasajero,
@@ -507,6 +641,84 @@
     mostrarEstado("Consultando al asistente…");
 
     try {
+      const reservasActivas =
+        typeof window.RutaU?.listarReservasActivasUsuario === "function"
+          ? window.RutaU.listarReservasActivasUsuario().slice(0, 20)
+          : [];
+      ultimasReservasActivas = reservasActivas;
+
+      if (cancelacionPendiente && esConfirmacionPositiva(pregunta)) {
+        const cancelacion = cancelacionPendiente;
+        if (
+          typeof window.RutaU?.confirmarCancelacionReservaViaje !== "function"
+        ) {
+          throw new Error(
+            "La cancelación de reservas no está disponible. Recarga la página y vuelve a intentarlo."
+          );
+        }
+
+        const resultado = window.RutaU.confirmarCancelacionReservaViaje(
+          cancelacion.id,
+          cancelacion.viaje,
+          cancelacion.correoPasajero,
+          cancelacion.nombrePasajero
+        );
+        let respuestaConfirmacion;
+
+        if (resultado.ok) {
+          cancelacionPendiente = null;
+          respuestaConfirmacion = `Cancelé tu reserva para ${resultado.viaje.origin} → ${resultado.viaje.destination}. Se liberó el asiento y ahora quedan ${resultado.viaje.seats} asiento${resultado.viaje.seats === 1 ? "" : "s"} disponible${resultado.viaje.seats === 1 ? "" : "s"}.`;
+        } else if (resultado.codigo === "trip_changed" && resultado.viaje) {
+          cancelacionPendiente = {
+            id: cancelacion.id,
+            viaje: resultado.viaje,
+            nombrePasajero: cancelacion.nombrePasajero,
+            correoPasajero: cancelacion.correoPasajero,
+          };
+          agregarConfirmacionCancelacion(
+            resultado.viaje,
+            cancelacion.nombrePasajero,
+            true
+          );
+          respuestaConfirmacion =
+            "Los datos del viaje cambiaron desde que pedí tu confirmación. Revisa los datos actualizados y vuelve a confirmar la cancelación.";
+        } else {
+          cancelacionPendiente = null;
+          respuestaConfirmacion = describirErrorCancelacion(resultado.codigo);
+        }
+
+        if (resultado.codigo !== "trip_changed") {
+          agregarMensaje(respuestaConfirmacion, "bot");
+        }
+        historial.push(
+          { role: "user", content: pregunta },
+          { role: "assistant", content: respuestaConfirmacion.slice(0, 500) }
+        );
+        if (historial.length > 10) {
+          historial.splice(0, historial.length - 10);
+        }
+        preguntaInput.value = "";
+        mostrarEstado("Puedes hacer otra pregunta.");
+        return;
+      }
+
+      if (cancelacionPendiente && esConfirmacionNegativa(pregunta)) {
+        cancelacionPendiente = null;
+        const respuestaConfirmacion =
+          "De acuerdo, mantuve activa la reserva. Puedes pedir cancelar otra cuando quieras.";
+        agregarMensaje(respuestaConfirmacion, "bot");
+        historial.push(
+          { role: "user", content: pregunta },
+          { role: "assistant", content: respuestaConfirmacion }
+        );
+        if (historial.length > 10) {
+          historial.splice(0, historial.length - 10);
+        }
+        preguntaInput.value = "";
+        mostrarEstado("Puedes hacer otra pregunta.");
+        return;
+      }
+
       if (reservaPendiente && esConfirmacionPositiva(pregunta)) {
         const reserva = reservaPendiente;
         if (typeof window.RutaU?.confirmarReservaViaje !== "function") {
@@ -597,6 +809,16 @@
               price: viaje.price,
             })
           ),
+          reservasActivas: reservasActivas.map((viaje) => ({
+            id: viaje.id,
+            origin: viaje.origin,
+            destination: viaje.destination,
+            date: viaje.date,
+            departureTime: viaje.departureTime,
+            arrivalTime: viaje.arrivalTime,
+            seats: viaje.seats,
+            price: viaje.price,
+          })),
         }),
       });
 
@@ -627,6 +849,8 @@
       let viajesEncontrados;
       let opcionesReserva;
       let confirmacionReserva;
+      let opcionesCancelacion;
+      let confirmacionCancelacion;
 
       if (datos.accion === "buscar_viajes") {
         const respuestaBusqueda = responderBusquedaViajes(datos.filtros || {});
@@ -635,6 +859,7 @@
         viajesEncontrados = respuestaBusqueda.viajes;
         ultimosViajesEncontrados = viajesEncontrados || [];
         reservaPendiente = null;
+        cancelacionPendiente = null;
       } else if (datos.accion === "preparar_reserva") {
         const resultadoReserva = solicitarConfirmacionReserva(datos.tripId);
         textoRespuesta =
@@ -646,6 +871,20 @@
         opcionesReserva = resultadoReserva.viajes;
         confirmacionReserva = resultadoReserva.viaje
           ? resultadoReserva
+          : null;
+      } else if (datos.accion === "preparar_cancelacion") {
+        const resultadoCancelacion = solicitarConfirmacionCancelacion(
+          datos.tripId
+        );
+        textoRespuesta =
+          resultadoCancelacion.texto ||
+          "Revisa los datos del viaje antes de confirmar la cancelación.";
+        contenidoHistorial =
+          resultadoCancelacion.contenidoHistorial ||
+          textoRespuesta.slice(0, 500);
+        opcionesCancelacion = resultadoCancelacion.viajes;
+        confirmacionCancelacion = resultadoCancelacion.viaje
+          ? resultadoCancelacion
           : null;
       } else if (typeof datos.texto === "string" && datos.texto.trim()) {
         textoRespuesta = datos.texto.trim();
@@ -661,9 +900,20 @@
           confirmacionReserva.viaje,
           confirmacionReserva.nombrePasajero
         );
+      } else if (confirmacionCancelacion) {
+        agregarConfirmacionCancelacion(
+          confirmacionCancelacion.viaje,
+          confirmacionCancelacion.nombrePasajero
+        );
       } else if (opcionesReserva?.length) {
         agregarMensaje(textoRespuesta, "bot");
         agregarResultadosViajes(opcionesReserva);
+      } else if (opcionesCancelacion?.length) {
+        agregarMensaje(textoRespuesta, "bot");
+        agregarResultadosViajes(
+          opcionesCancelacion,
+          "Estas son tus reservas activas:"
+        );
       } else {
         agregarMensaje(textoRespuesta, "bot");
       }

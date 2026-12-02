@@ -866,6 +866,166 @@ window.RutaU.confirmarReservaViaje = (
     );
 };
 
+const verificarCancelacionReservaPorId = (id) => {
+    const usuario = obtenerIdentidadReserva();
+    if (!usuario) return { ok: false, codigo: "login_required" };
+
+    const viajes = obtenerViajes();
+    const indice = viajes.findIndex((viaje) => String(viaje.id) === String(id));
+    if (indice === -1) return { ok: false, codigo: "not_found" };
+
+    const viaje = viajes[indice];
+    const reservas = obtenerReservasDeViaje(viaje);
+    const reservaPropia = reservas.find((reserva) =>
+        reserva
+        && typeof reserva.email === "string"
+        && reserva.email.trim().toLowerCase() === usuario.correo
+    );
+    if (!reservaPropia?.active) {
+        return { ok: false, codigo: "no_active_reservation", viaje };
+    }
+
+    const asientosDisponibles = Number(viaje.seats);
+    const asientosTotales = Number(viaje.totalSeats);
+    if (!Number.isFinite(asientosDisponibles)
+        || asientosDisponibles < 0
+        || (Number.isFinite(asientosTotales) && asientosDisponibles >= asientosTotales)
+    ) {
+        return { ok: false, codigo: "seat_limit", viaje };
+    }
+
+    return {
+        ok: true,
+        usuario,
+        viajes,
+        indice,
+        viaje,
+        reservaPropia,
+    };
+};
+
+const listarReservasActivasUsuario = () => {
+    const usuario = obtenerIdentidadReserva();
+    if (!usuario) return [];
+
+    return obtenerViajes()
+        .filter((viaje) =>
+            obtenerReservasDeViaje(viaje).some((reserva) =>
+                reserva?.active
+                && typeof reserva.email === "string"
+                && reserva.email.trim().toLowerCase() === usuario.correo
+            )
+        )
+        .map(obtenerDatosPublicosViaje);
+};
+
+const prepararCancelacionReservaPorId = (id) => {
+    const resultado = verificarCancelacionReservaPorId(id);
+    if (!resultado.ok) {
+        return {
+            ok: false,
+            codigo: resultado.codigo,
+            ...(resultado.viaje
+                ? { viaje: obtenerDatosPublicosViaje(resultado.viaje) }
+                : {}),
+        };
+    }
+
+    return {
+        ok: true,
+        viaje: obtenerDatosPublicosViaje(resultado.viaje),
+        nombrePasajero: resultado.usuario.nombre,
+        correoPasajero: resultado.usuario.correo,
+    };
+};
+
+const cancelarReservaPorId = (
+    id,
+    viajeConfirmado,
+    correoConfirmado,
+    nombreConfirmado
+) => {
+    const resultado = verificarCancelacionReservaPorId(id);
+    if (!resultado.ok) {
+        return {
+            ok: false,
+            codigo: resultado.codigo,
+            ...(resultado.viaje
+                ? { viaje: obtenerDatosPublicosViaje(resultado.viaje) }
+                : {}),
+        };
+    }
+
+    if (
+        (correoConfirmado && correoConfirmado !== resultado.usuario.correo)
+        || (nombreConfirmado && nombreConfirmado !== resultado.usuario.nombre)
+    ) {
+        return { ok: false, codigo: "session_changed" };
+    }
+
+    const viajeActual = obtenerDatosPublicosViaje(resultado.viaje);
+    const camposConfirmacion = [
+        "origin",
+        "destination",
+        "date",
+        "departureTime",
+        "arrivalTime",
+        "seats",
+        "price",
+        "driverName",
+        "university",
+        "driverTrips",
+        "driverRating",
+        "vehicleModel",
+        "vehicleColor",
+        "licensePlate",
+    ];
+    const cambioDesdeConfirmacion = viajeConfirmado
+        && camposConfirmacion.some(
+            (campo) => viajeConfirmado[campo] !== viajeActual[campo]
+        );
+
+    if (cambioDesdeConfirmacion) {
+        return {
+            ok: false,
+            codigo: "trip_changed",
+            viaje: viajeActual,
+        };
+    }
+
+    resultado.viaje.seats = Number(resultado.viaje.seats) + 1;
+    resultado.reservaPropia.active = false;
+    resultado.viajes[resultado.indice] = resultado.viaje;
+    guardarDatos(CLAVE_VIAJES, resultado.viajes);
+
+    return {
+        ok: true,
+        viaje: obtenerDatosPublicosViaje(resultado.viaje),
+        nombrePasajero: resultado.usuario.nombre,
+    };
+};
+
+window.RutaU.listarReservasActivasUsuario = listarReservasActivasUsuario;
+window.RutaU.prepararCancelacionReservaViaje = (id) =>
+    prepararCancelacionReservaPorId(id);
+window.RutaU.confirmarCancelacionReservaViaje = (
+    id,
+    viajeConfirmado,
+    correoConfirmado,
+    nombreConfirmado
+) => {
+    if (!viajeConfirmado || typeof viajeConfirmado !== "object") {
+        return { ok: false, codigo: "invalid_confirmation" };
+    }
+
+    return cancelarReservaPorId(
+        id,
+        viajeConfirmado,
+        correoConfirmado,
+        nombreConfirmado
+    );
+};
+
 const reservarAsiento = () => {
     if (!idViajeDetalle || !usuarioReservaActual) {
         mostrarMensajeReserva(
@@ -906,40 +1066,32 @@ const solicitarCancelacionReserva = () => {
 const confirmarCancelacionReserva = () => {
     if (dialogoCancelarReserva.open) dialogoCancelarReserva.close();
 
-    const detalle = obtenerDetalleViajeGuardado();
-    if (!detalle || !usuarioReservaActual) {
+    if (!idViajeDetalle || !usuarioReservaActual) {
         mostrarDetalleViaje();
         return;
     }
 
-    const { viajes, indice, viaje } = detalle;
-    const reservas = obtenerReservasDeViaje(viaje);
-    const reservaActiva = reservas.find((reserva) =>
-        reserva?.active
-        && typeof reserva.email === "string"
-        && reserva.email.trim().toLowerCase() === usuarioReservaActual.correo
+    const resultado = cancelarReservaPorId(
+        idViajeDetalle,
+        undefined,
+        usuarioReservaActual.correo,
+        usuarioReservaActual.nombre
     );
-    if (!reservaActiva) {
+    if (!resultado.ok && resultado.codigo === "no_active_reservation") {
         mostrarDetalleViaje();
         return;
     }
 
-    const asientosDisponibles = Number(viaje.seats);
-    const asientosTotales = Number(viaje.totalSeats);
-    if (!Number.isFinite(asientosDisponibles)
-        || (Number.isFinite(asientosTotales) && asientosDisponibles >= asientosTotales)
-    ) {
+    if (!resultado.ok) {
         mostrarMensajeReserva(
-            "No se pudo cancelar la reserva. Actualiza la página e inténtalo nuevamente.",
+            resultado.codigo === "seat_limit"
+                ? "No se pudo liberar el asiento porque el viaje ya alcanzó su capacidad. Actualiza la página e inténtalo nuevamente."
+                : "No se pudo cancelar la reserva. Actualiza la página e inténtalo nuevamente.",
             "error"
         );
         return;
     }
 
-    viaje.seats = asientosDisponibles + 1;
-    reservaActiva.active = false;
-    viajes[indice] = viaje;
-    guardarDatos(CLAVE_VIAJES, viajes);
     mostrarDetalleViaje();
 };
 
