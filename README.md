@@ -1,4 +1,4 @@
-# RutaU: carpooling universitario
+# 🚘 RutaU: carpooling universitario
 
 <p align="center">
   <img src="img/ruta-u-logo.png" alt="Logo de RutaU">
@@ -8,7 +8,7 @@ RutaU es una plataforma web responsive de carpooling diseñada para conectar a e
 
 Diseño oficial en Figma: https://www.figma.com/design/MSs2wWWnPmxHptLHo3lsGn/RutaU
 
-## Funcionalidades
+## 💻 Funcionalidades
 
 - Registro e inicio de sesión con datos guardados en el navegador.
 - Protección de navegación: las páginas privadas requieren una sesión iniciada.
@@ -26,9 +26,10 @@ Diseño oficial en Figma: https://www.figma.com/design/MSs2wWWnPmxHptLHo3lsGn/Ru
 - Búsqueda de viajes desde el asistente con filtros interpretados por Gemini y resultados consultados en `localStorage` mediante `trips.js`.
 - Reserva desde el asistente con selección del viaje, revisión de sus datos y confirmación explícita antes de descontar un asiento.
 - Cancelación desde el asistente de reservas activas del usuario, con revisión del viaje y confirmación explícita antes de liberar el asiento.
+- Publicación desde el asistente, que solicita los campos faltantes, atribuye el viaje a la cuenta iniciada y lo muestra en la búsqueda tras confirmarlo.
 - Interfaz responsive basada en el prototipo de Figma.
 
-## Tecnologías
+## 💾 Tecnologías
 
 - HTML5 semántico.
 - CSS3, Flexbox y Grid.
@@ -38,7 +39,7 @@ Diseño oficial en Figma: https://www.figma.com/design/MSs2wWWnPmxHptLHo3lsGn/Ru
 - Gemini API para el asistente RutaU.
 - Git y GitHub.
 
-## Estructura del proyecto
+## 📂 Estructura del proyecto
 
 ```text
 RutaU/
@@ -79,9 +80,13 @@ RutaU/
     └── menu.html                     # Menú principal
 ```
 
+<p align="center">
+  <img src="img/diagrama_flujo.png" alt="Diagrama de Flujo del Proyecto">
+</p>
+
 Las rutas internas son relativas y respetan la organización anterior: las páginas dentro de `pages/` cargan los recursos desde `../../`, mientras que la landing carga los recursos desde la raíz.
 
-## Datos locales
+## 📊 Datos locales
 
 El prototipo utiliza las siguientes claves de `localStorage`:
 
@@ -94,7 +99,7 @@ El prototipo utiliza las siguientes claves de `localStorage`:
 
 Los datos son demostrativos y se conservan únicamente en el navegador actual. No existe una base de datos ni autenticación real en el MVP.
 
-## Asistente RutaU
+## 🤖 Asistente RutaU
 
 El asistente se comunica con Gemini a través de `/.netlify/functions/chat`. La clave nunca debe colocarse en el JavaScript del navegador.
 
@@ -123,14 +128,14 @@ En Netlify, configura `GEMINI_API_KEY` como variable de entorno del sitio.
 ### Flujo del agente
 
 1. `js/agent.js` agrega el widget en las páginas donde se incluye. El usuario escribe una pregunta o la dicta si el navegador es compatible con Web Speech API y tiene permiso para usar el micrófono.
-2. El cliente valida que la pregunta no esté vacía y envía un `POST` JSON a `/.netlify/functions/chat` con `pregunta` y hasta 10 mensajes recientes del historial.
+2. El cliente valida que la pregunta no esté vacía y envía un `POST` JSON a `/.netlify/functions/chat` con `pregunta`, hasta 10 mensajes recientes y el contexto limitado de viajes o reservas activas necesario para seleccionar una opción.
 3. La función de Netlify, definida en `netlify/functions/chat.js`, delega la solicitud a `js/chat.js`. Allí se valida el método HTTP, el formato del mensaje y los límites: 500 caracteres por pregunta o mensaje y hasta 10 mensajes de historial.
 4. `js/chat.js` añade las instrucciones de RutaU y envía la conversación al modelo `gemini-3.5-flash-lite`. La clave `GEMINI_API_KEY` se lee en el entorno del servidor y no se expone al navegador.
-5. La función devuelve la respuesta como JSON. El cliente la muestra en el chat y conserva el historial en memoria durante la sesión de la página. Los errores de validación, conexión o respuesta se muestran en el estado del asistente.
+5. La función devuelve la respuesta como JSON. El cliente ejecuta localmente la búsqueda, publicación, reserva o cancelación autorizada, muestra la respuesta en el chat y conserva el historial en memoria durante la sesión de la página. Los errores de validación, conexión o respuesta se muestran en el estado del asistente.
 
-El asistente brinda orientación sobre viajes, reservas, perfil y seguridad. La búsqueda, reserva y cancelación de viajes se validan y ejecutan localmente desde `trips.js`; una reserva o cancelación solo se modifica después de que el usuario revise los datos y confirme explícitamente.
+El asistente brinda orientación sobre viajes, reservas, perfil y seguridad. La búsqueda, publicación, reserva y cancelación de viajes se validan y ejecutan localmente desde `trips.js`; en el flujo del asistente, la publicación, reserva o cancelación requiere que el usuario revise los datos y confirme explícitamente. Al publicar desde el asistente, se usa el nombre y correo de la sesión activa para atribuir el viaje al conductor.
 
-## Despliegue en Netlify
+## 💻 Despliegue en Netlify
 
 El proyecto es un sitio estático, sin paso de compilación. [netlify.toml](netlify.toml) configura la raíz del repositorio (`.`) como directorio publicado y `netlify/functions` como directorio de funciones.
 
@@ -162,7 +167,7 @@ netlify deploy --prod
 
 Para desarrollo local con la función y las variables configuradas, usa `netlify dev` como se describe arriba.
 
-## Ejecución sin Netlify CLI
+## 🖱️ Ejecución sin Netlify CLI
 
 Las páginas HTML y el flujo de datos local pueden abrirse mediante un servidor estático. Por ejemplo:
 
@@ -172,7 +177,7 @@ python -m http.server 5500
 
 Luego abre `http://localhost:5500`. El asistente requerirá `netlify dev` porque su función no estará disponible con el servidor estático.
 
-## Flujo principal
+## ❗ Flujo principal
 
 1. El usuario se registra o inicia sesión.
 2. Puede buscar viajes existentes y aplicar filtros.
@@ -183,6 +188,6 @@ Luego abre `http://localhost:5500`. El asistente requerirá `netlify dev` porque
 7. El pasajero recibe una notificación si el conductor lo retira del viaje.
 8. Puede editar su perfil y consultar el centro de ayuda o las notificaciones.
 
-## Informe del proyecto
+## 📝 Informe del proyecto
 
 https://docs.google.com/document/d/1hn2dCoQcDkXkMCyznTd8IQAnJhfXsNnR/edit
